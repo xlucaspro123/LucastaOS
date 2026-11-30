@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtQuick.Effects
 import Quickshell
@@ -17,6 +18,32 @@ FloatingWindow {
     property int page: 0
     property string status: ""
     property bool saving: false
+    property bool importing: false
+    property var fontOptions: ["System"].concat(Qt.fontFamilies().filter(f => f !== "System"))
+    FileDialog {
+        id: fontDialog
+        title: "Importar fuente"
+        nameFilters: ["Fuentes (*.ttf *.otf *.TTF *.OTF)"]
+        onAccepted: {
+            win.importing = true
+            win.status = ""
+            importer.command = ["/usr/bin/python3", "/usr/libexec/lucasta/import-font.py", decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))]
+            importer.running = true
+        }
+    }
+    Process {
+        id: importer
+        stdout: StdioCollector { id: importOutput }
+        onExited: (code, exitStatus) => {
+            win.importing = false
+            if (code !== 0) { win.status = "No se pudo importar la fuente."; return }
+            const name = importOutput.text.trim()
+            if (win.fontOptions.indexOf(name) < 0) win.fontOptions = win.fontOptions.concat([name])
+            win.family = name
+            fontChoice.currentIndex = win.fontOptions.indexOf(name)
+            win.status = ""
+        }
+    }
     Process {
         id: save
         onExited: (code, exitStatus) => {
@@ -120,8 +147,16 @@ FloatingWindow {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: 300
                 visible: win.page === 1
-                model: ["System"].concat(Qt.fontFamilies().filter(f => f !== "System" && !/^SF Pro|^\.SF/i.test(f)))
+                id: fontChoice
+                model: win.fontOptions
                 onActivated: win.family = currentText
+            }
+            Button {
+                visible: win.page === 1
+                Layout.alignment: Qt.AlignHCenter
+                text: win.importing ? "Importando…" : "Importar fuente (.ttf / .otf)"
+                enabled: !win.importing
+                onClicked: fontDialog.open()
             }
             Label {
                 visible: win.page === 1
@@ -160,7 +195,7 @@ FloatingWindow {
                 Button { text: "Atrás"; enabled: win.page > 0 && win.page < 3 && !win.saving; onClicked: win.page-- }
                 Button {
                     text: win.page === 3 ? "Finalizar" : win.page === 2 ? "Aplicar" : "Continuar"
-                    enabled: !win.saving
+                    enabled: !win.saving && !win.importing
                     onClicked: {
                         if (win.page < 2) win.page++
                         else if (win.page === 3) Qt.quit()
