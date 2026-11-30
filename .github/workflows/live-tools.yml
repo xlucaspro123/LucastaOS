@@ -1,0 +1,38 @@
+name: Genesis live tools audit
+on:
+  push:
+    branches: ['genesis/**']
+    paths: ['.github/workflows/live-tools.yml', 'kickstart/genesis-smoke.ks']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/live-tools.yml', 'kickstart/genesis-smoke.ks']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: fedora:45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate local recipe independently of upstream Git
+        shell: bash
+        run: |
+          set -euo pipefail
+          dnf -y install pykickstart
+          ksvalidator kickstart/genesis-smoke.ks
+          echo 'Local smoke recipe syntax validated; not a complete bootable image.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Inspect Fedora image tooling and package availability
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pkg in lorax lorax-lmc-novirt livecd-tools anaconda dracut-live kernel xorriso; do
+            result=$(dnf -q repoquery --available --latest-limit=1 --queryformat '%{name} %{version}-%{release} %{arch}\n' "$pkg")
+            if [[ -n "$result" ]]; then printf '%s\n' "$result"; else printf 'MISSING %s\n' "$pkg"; fi
+          done | tee -a "$GITHUB_STEP_SUMMARY"
+          df -h . | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ -c /dev/kvm ]]; then echo 'KVM device present'; else echo 'No KVM device in container'; fi
