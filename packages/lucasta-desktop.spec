@@ -1,6 +1,6 @@
 Name:           lucasta-desktop
 Version:        0.0.1
-Release:        0.3%{?dist}
+Release:        0.4%{?dist}
 Summary:        Experimental Lucasta OS desktop integration
 License:        MIT
 URL:            https://github.com/xlucaspro123/LucastaOS
@@ -35,6 +35,8 @@ cp -a usr %{buildroot}/
 /usr/libexec/lucasta
 
 %changelog
+* Mon Nov 30 2026 Lucasta OS contributors - 0.0.1-0.4
+- Add separate appearance settings application.
 * Mon Nov 30 2026 Lucasta OS contributors - 0.0.1-0.3
 - Add optional user font importer and appearance settings.
 * Mon Nov 30 2026 Lucasta OS contributors - 0.0.1-0.2
