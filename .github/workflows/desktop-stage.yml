@@ -1,0 +1,64 @@
+name: Genesis desktop overlay
+on:
+  push:
+    branches: ['genesis/**']
+    paths: ['.github/workflows/desktop-stage.yml', 'scripts/stage-desktop.sh', 'scripts/start-*', 'configs/**', 'packages/macshell.lock', 'scripts/build-desktop-rpm.sh', 'packages/lucasta-desktop.spec']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/desktop-stage.yml', 'scripts/stage-desktop.sh', 'scripts/start-*', 'configs/**', 'packages/macshell.lock', 'scripts/build-desktop-rpm.sh', 'packages/lucasta-desktop.spec']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  overlay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate and stage desktop without executing upstream code
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in scripts/stage-desktop.sh scripts/start-session scripts/start-macshell scripts/build-desktop-rpm.sh; do bash -n "$f"; done
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          revision=$(sed -n 's/^commit=//p' packages/macshell.lock)
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          git init -q "$work/source"
+          git -C "$work/source" fetch --depth=1 https://github.com/xlucaspro123/MacShell-For-LucastaOS.git "$revision"
+          git -C "$work/source" checkout --detach FETCH_HEAD
+          bash scripts/stage-desktop.sh "$work/source" "$work/stage"
+          test -x "$work/stage/usr/libexec/lucasta/start-session"
+          test -x "$work/stage/usr/libexec/lucasta/start-macshell"
+          test -f "$work/stage/usr/share/wayland-sessions/lucasta.desktop"
+          test -f "$work/stage/usr/share/lucasta/quickshell/MacShell/shell.qml"
+          cmp configs/hypr/hyprland.lua "$work/stage/usr/share/lucasta/defaults/hyprland.lua"
+          echo 'Desktop filesystem overlay staged. No graphical session executed.' >> "$GITHUB_STEP_SUMMARY"
+  rpm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: fedora:45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build experimental RPM from staged files (no COPR code installed)
+        shell: bash
+        run: |
+          set -euo pipefail
+          dnf -y install git rpm-build tar gzip findutils
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          revision=$(sed -n 's/^commit=//p' packages/macshell.lock)
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          git init -q "$work/source"
+          git -C "$work/source" fetch --depth=1 https://github.com/xlucaspro123/MacShell-For-LucastaOS.git "$revision"
+          git -C "$work/source" checkout --detach FETCH_HEAD
+          bash scripts/build-desktop-rpm.sh "$work/source" "$work/output"
+          rpm -qpl "$work/output/"*.rpm
+          rpm -qpR "$work/output/"*.rpm
+          sha256sum "$work/output/"*.rpm
+          echo 'Experimental RPM build only; no package installed or published.' >> "$GITHUB_STEP_SUMMARY"
