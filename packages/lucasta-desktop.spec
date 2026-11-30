@@ -1,0 +1,34 @@
+Name:           lucasta-desktop
+Version:        0.0.1
+Release:        0.1%{?dist}
+Summary:        Experimental Lucasta OS desktop integration
+License:        MIT
+URL:            https://github.com/xlucaspro123/LucastaOS
+Source0:        %{name}-%{version}.tar.gz
+BuildArch:      noarch
+Requires:       hyprland >= 0.55
+Requires:       quickshell >= 0.3.0
+Requires:       kitty
+Requires:       util-linux
+Requires:       qt6-qtshadertools
+
+%description
+Experimental desktop session integrating original MacShell on Fedora.
+Not a validated desktop or an installer.
+
+%prep
+%setup -q
+
+%build
+
+%install
+mkdir -p %{buildroot}
+cp -a usr %{buildroot}/
+
+%files
+%license usr/share/licenses/macshell/LICENSE
+/usr/share/lucasta
+/usr/share/wayland-sessions/lucasta.desktop
+/usr/libexec/lucasta
+
+%changelog
