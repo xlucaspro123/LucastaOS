@@ -1,0 +1,3 @@
+# Genesis diagnostic ISO
+
+The new builder assembles a GRUB bootable optical image with official Fedora kernel and RAM-only BusyBox diagnostic init. It boots by BIOS in QEMU TCG, no hard disk, no network, and tests a serial marker and shutdown. It is not a complete Lucasta OS live image, has no desktop, installer, persistent storage or Secure Boot support. UEFI optical boot is not tested here. Do not install on physical hardware. Artifact upload happens only after successful boot. Full live image construction still needs a current release-matched recipe, reviewed dependencies and graphical validation. This is an independent engineering milestone, not a replacement for those release gates.
