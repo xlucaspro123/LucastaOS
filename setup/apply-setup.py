@@ -21,8 +21,6 @@ def main():
     family, accent, appearance = sys.argv[1:]
     if not family or len(family) > 150 or any(ord(c) < 32 for c in family):
         raise ValueError("Invalid font")
-    if re.match(r"^(SF Pro|\.SF)", family, re.I):
-        raise ValueError("Restricted font")
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", accent) or appearance not in ("dark", "light", "auto"):
         raise ValueError("Invalid appearance")
     config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
