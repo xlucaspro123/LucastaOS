@@ -12,4 +12,6 @@ install -Dm644 "$root/setup/shell.qml" "$dest/usr/share/lucasta/quickshell/First
 install -Dm755 "$root/setup/apply-setup.py" "$dest/usr/libexec/lucasta/apply-setup.py"
 install -Dm755 "$root/setup/import-font.py" "$dest/usr/libexec/lucasta/import-font.py"
 install -Dm644 "$root/configs/session/lucasta-fonts.desktop" "$dest/usr/share/applications/lucasta-fonts.desktop"
+install -Dm644 "$root/setup/Settings.qml" "$dest/usr/share/lucasta/quickshell/FirstSetup/Settings.qml"
+install -Dm755 "$root/setup/settings-state.py" "$dest/usr/libexec/lucasta/settings-state.py"
 echo "Experimental desktop tree staged; not installed."
