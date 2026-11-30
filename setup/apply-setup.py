@@ -18,7 +18,12 @@ def write_json(path, value):
             os.unlink(tmp)
 
 def main():
-    family, accent, appearance = sys.argv[1:]
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    if sys.argv[1:] == ["--pending"]:
+        value = json.loads((config / "lucasta/pending-appearance.json").read_text())
+        family, accent, appearance = (value[k] for k in ("fontFamily", "accent", "appearance"))
+    else:
+        family, accent, appearance = sys.argv[1:]
     if not family or len(family) > 150 or any(ord(c) < 32 for c in family):
         raise ValueError("Invalid font")
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", accent) or appearance not in ("dark", "light", "auto"):
@@ -32,7 +37,11 @@ def main():
         value = json.loads(path.read_text()) if path.exists() else {}
         if not isinstance(value, dict):
             raise ValueError("Invalid settings")
-        value.update(accent=accent, fontFamily=family, appearanceMode=appearance)
+        value.update(accent=accent, appearanceMode=appearance)
+        if family == "System":
+            value.pop("fontFamily", None)
+        else:
+            value["fontFamily"] = family
         if appearance != "auto":
             value["darkMode"] = appearance == "dark"
         pending.append((path, value))
