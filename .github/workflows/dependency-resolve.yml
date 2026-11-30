@@ -19,14 +19,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Resolve candidate RPM transaction without installing
+      - name: Download candidate RPMs and dependencies without installing
         shell: bash
         run: |
           set -euo pipefail
           mapfile -t packages < <(grep -Ev '^(#|[[:space:]]*$)' packages/fedora45-candidate.txt)
           url=https://download.copr.fedorainfracloud.org/results/nett00n/hyprland/fedora-45-x86_64/
           mkdir -p /tmp/lucasta-rpms
-          dnf -y --repofrompath="candidate,$url" --setopt=candidate.gpgcheck=1 --setopt=candidate.gpgkey="${url}pubkey.gpg" install --downloadonly --destdir=/tmp/lucasta-rpms "${packages[@]}" qt6-qtshadertools pipewire wireplumber NetworkManager 2>&1 | tee /tmp/resolve.log
+          dnf -y --repofrompath="candidate,$url" --setopt=candidate.gpgcheck=1 --setopt=candidate.gpgkey="${url}pubkey.gpg" download --resolve --destdir=/tmp/lucasta-rpms "${packages[@]}" qt6-qtshadertools pipewire wireplumber NetworkManager 2>&1 | tee /tmp/resolve.log
           find /tmp/lucasta-rpms -name '*.rpm' -printf '%f\n' | sort | tee -a "$GITHUB_STEP_SUMMARY"
           test -n "$(find /tmp/lucasta-rpms -name '*.rpm' -print -quit)"
-          echo 'Download-only transaction; trust and runtime not verified.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Dependency download only; install transaction, trust and runtime not verified.' >> "$GITHUB_STEP_SUMMARY"
