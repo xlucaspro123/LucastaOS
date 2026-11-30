@@ -10,7 +10,7 @@ command -v ksflatten >/dev/null
 command -v ksvalidator >/dev/null
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-ksflatten -c "$base" -o "$work/base.ks"
+(cd "$(dirname "$base")" && ksflatten -c "$base" -o "$work/base.ks")
 ksvalidator "$work/base.ks"
 # A draft only: avoid adding a third-party repository until its trust review passes.
 cp --no-clobber "$work/base.ks" "$out"
