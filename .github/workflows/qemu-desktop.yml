@@ -1,0 +1,58 @@
+name: Genesis native QEMU desktop
+on:
+  push:
+    branches: ['genesis/**']
+    paths: ['build/qemu-runtime.Containerfile','build/runtime.Containerfile','scripts/qemu-desktop-guest.sh','.github/workflows/qemu-desktop.yml']
+  pull_request:
+    branches: [main]
+    paths: ['build/qemu-runtime.Containerfile','build/runtime.Containerfile','scripts/qemu-desktop-guest.sh','.github/workflows/qemu-desktop.yml']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install virtualization tools
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 e2fsprogs
+      - name: Build experimental guest
+        run: |
+          docker build -f build/runtime.Containerfile -t genesis-runtime .
+          docker build -f build/qemu-runtime.Containerfile -t genesis-qemu .
+      - name: Prepare disposable disk
+        run: |
+          set -euo pipefail
+          mkdir -p build/qemu-results
+          root=$(mktemp -d)
+          cid=$(docker create genesis-qemu)
+          trap 'docker rm "$cid" >/dev/null; sudo rm -rf "$root"' EXIT
+          docker export "$cid" | sudo tar -xf - -C "$root"
+          sudo cp "$root/boot/genesis-vmlinuz" build/qemu-results/vmlinuz
+          sudo cp "$root/boot/genesis-initramfs.img" build/qemu-results/initramfs.img
+          truncate -s 12G "$RUNNER_TEMP/genesis-guest.ext4"
+          sudo mkfs.ext4 -q -F -d "$root" "$RUNNER_TEMP/genesis-guest.ext4"
+          sudo chown "$(id -u):$(id -g)" "$RUNNER_TEMP/genesis-guest.ext4"
+      - name: Boot guest without host networking or shared folders
+        run: |
+          set -euo pipefail
+          set +e
+          timeout 600 qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 4096 -kernel build/qemu-results/vmlinuz -initrd build/qemu-results/initramfs.img -append 'root=/dev/vda rw console=ttyS0 systemd.unit=genesis-guest.target' -drive "file=$RUNNER_TEMP/genesis-guest.ext4,format=raw,if=virtio" -vga none -device virtio-vga -display none -serial stdio -monitor none -nic none -no-reboot 2>&1 | tee build/qemu-results/serial.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          for f in initial-frame.png session.log guest-session.log config-errors.txt monitors.json clients.json layers.json; do
+            debugfs -R "dump /home/genesis/results/$f build/qemu-results/$f" "$RUNNER_TEMP/genesis-guest.ext4" 2>/dev/null || true
+          done
+          rm -f build/qemu-results/vmlinuz build/qemu-results/initramfs.img
+          test "$rc" = 0
+          grep -q GENESIS_DESKTOP_FRAME_CAPTURED build/qemu-results/serial.log
+          grep -q GENESIS_GUEST_EXIT=0 build/qemu-results/serial.log
+          test -s build/qemu-results/initial-frame.png
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: genesis-qemu-desktop-diagnostics
+          path: build/qemu-results/
+          retention-days: 3
