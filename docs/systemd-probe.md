@@ -1,0 +1,3 @@
+# Genesis systemd boot
+
+Kernel probe run 46488042142 succeeded: Linux 7.3.6-300.fc45.x86_64, diagnostic marker, then power down at 3.964158 guest seconds. The next experiment builds a Fedora 45 installroot and boots systemd from a RAM-only initramfs with a diagnostic target, serial marker and shutdown. No disk or guest network, no COPR packages. This is an experimental test, not a full Fedora installation, ISO, or graphical session. Systemd dependencies, initramfs semantics and shutdown still require CI validation. The old upstream Kickstart source remains retired. Supply-chain and graphical validation remain release blockers.
