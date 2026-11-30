@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${XDG_RUNTIME_DIR:?Missing session runtime directory}"
+: "${HYPRLAND_INSTANCE_SIGNATURE:?Not in a Hyprland session}"
+# One shell per compositor instance. Do not start MacLock until validated.
+exec 9>"$XDG_RUNTIME_DIR/lucasta-macshell-$HYPRLAND_INSTANCE_SIGNATURE.lock"
+flock -n 9 || exit 0
+exec qs -c MacShell
