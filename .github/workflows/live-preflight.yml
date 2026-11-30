@@ -29,13 +29,15 @@ jobs:
           rpm -q pykickstart
           work=$(mktemp -d)
           trap 'rm -rf -- "$work"' EXIT
-          git clone --depth 1 --branch f45 https://pagure.io/fedora-kickstarts.git "$work/kickstarts"
+          git ls-remote --heads https://pagure.io/fedora-kickstarts.git | tee -a "$GITHUB_STEP_SUMMARY"
+          git clone --depth 1 https://pagure.io/fedora-kickstarts.git "$work/kickstarts"
+          echo "Default branch is a reference only, not a verified Fedora 45 release base." >> "$GITHUB_STEP_SUMMARY"
           git -C "$work/kickstarts" rev-parse HEAD | tee -a "$GITHUB_STEP_SUMMARY"
           base="$work/kickstarts/fedora-live-workstation.ks"
           test -f "$base"
           bash scripts/prepare-live-kickstart.sh "$base" "$work/fedora-base.ks"
           sha256sum "$work/fedora-base.ks" | tee -a "$GITHUB_STEP_SUMMARY"
-          echo 'Official base validated only; no third-party packages or ISO built.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Reference base validated only; Fedora 45 release matching still pending; no ISO built.' >> "$GITHUB_STEP_SUMMARY"
       - name: Record builder capacity and available tools
         shell: bash
         run: |
