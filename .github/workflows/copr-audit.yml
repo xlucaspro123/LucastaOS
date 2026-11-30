@@ -1,0 +1,34 @@
+name: Genesis COPR metadata audit
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/copr-audit.yml']
+  push:
+    branches: ['genesis/**']
+    paths: ['.github/workflows/copr-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: ['44', '45']
+        source: ['sdegler/hyprland', 'ashbuk/Hyprland-Fedora', 'errornointernet/quickshell', 'nett00n/hyprland']
+    container:
+      image: fedora:${{ matrix.fedora }}
+    steps:
+      - name: Query candidate metadata without installing RPMs
+        shell: bash
+        env:
+          SOURCE: ${{ matrix.source }}
+          FEDORA: ${{ matrix.fedora }}
+        run: |
+          set -euo pipefail
+          url="https://download.copr.fedorainfracloud.org/results/$SOURCE/fedora-$FEDORA-x86_64/"
+          echo "Candidate: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+          dnf -q --repofrompath="candidate,$url" --repo=candidate repoquery --available --latest-limit=1 --queryformat '%{name} %{version}-%{release} %{arch}\n' hyprland hyprlock quickshell quickshell-git xdg-desktop-portal-hyprland | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Metadata only; package signatures, ABI and runtime remain unverified." >> "$GITHUB_STEP_SUMMARY"
