@@ -25,13 +25,14 @@ jobs:
           set -euo pipefail
           bash -n scripts/prepare-live-kickstart.sh
           bash -n scripts/iso-preflight.sh
-          dnf -y install pykickstart fedora-kickstarts
-          rpm -q pykickstart fedora-kickstarts
-          rpm -ql fedora-kickstarts | tee "$RUNNER_TEMP/kickstarts.txt"
-          base=$(grep -E '/fedora-live-workstation[.]ks$' "$RUNNER_TEMP/kickstarts.txt" | head -n 1)
-          test -f "$base"
+          dnf -y install pykickstart git
+          rpm -q pykickstart
           work=$(mktemp -d)
           trap 'rm -rf -- "$work"' EXIT
+          git clone --depth 1 --branch f45 https://pagure.io/fedora-kickstarts.git "$work/kickstarts"
+          git -C "$work/kickstarts" rev-parse HEAD | tee -a "$GITHUB_STEP_SUMMARY"
+          base="$work/kickstarts/fedora-live-workstation.ks"
+          test -f "$base"
           bash scripts/prepare-live-kickstart.sh "$base" "$work/fedora-base.ks"
           sha256sum "$work/fedora-base.ks" | tee -a "$GITHUB_STEP_SUMMARY"
           echo 'Official base validated only; no third-party packages or ISO built.' >> "$GITHUB_STEP_SUMMARY"
