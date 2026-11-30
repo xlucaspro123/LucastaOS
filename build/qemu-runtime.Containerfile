@@ -1,6 +1,6 @@
 FROM genesis-runtime:latest
 USER root
-RUN dnf -y install kernel-core kernel-modules kernel-modules-core dracut systemd systemd-udev seatd util-linux mesa-dri-drivers mesa-libGL mesa-libEGL mesa-libgbm && dnf clean all
+RUN dnf -y swap systemd-standalone-tmpfiles systemd && dnf -y install kernel-core kernel-modules kernel-modules-core dracut systemd systemd-udev seatd util-linux mesa-dri-drivers mesa-libGL mesa-libEGL mesa-libgbm && rpm -q systemd systemd-udev kernel-core hyprland quickshell lucasta-desktop && dnf clean all
 COPY scripts/qemu-desktop-guest.sh /usr/local/bin/genesis-guest
 RUN chmod 0755 /usr/local/bin/genesis-guest && mkdir -p /etc/systemd/system/genesis-guest.target.wants /boot && usermod -aG video genesis && (getent group render >/dev/null && usermod -aG render genesis || true) && (getent group seat >/dev/null && usermod -aG seat genesis || true)
 RUN printf '%s\n' '[Unit]' 'Description=Genesis guest probe' 'Requires=multi-user.target' 'After=multi-user.target' 'AllowIsolate=yes' > /etc/systemd/system/genesis-guest.target && printf '%s\n' '[Unit]' 'Description=Genesis desktop on virtual GPU' 'After=systemd-user-sessions.service' '[Service]' 'Type=oneshot' 'ExecStart=/usr/local/bin/genesis-guest-root' 'TimeoutStartSec=180' 'StandardOutput=journal+console' 'StandardError=journal+console' > /etc/systemd/system/genesis-guest.service && ln -s ../genesis-guest.service /etc/systemd/system/genesis-guest.target.wants/genesis-guest.service
