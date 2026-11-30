@@ -1,0 +1,43 @@
+name: Genesis live image preflight
+on:
+  push:
+    branches: ['genesis/**']
+    paths: ['.github/workflows/live-preflight.yml', 'scripts/prepare-live-kickstart.sh', 'scripts/iso-preflight.sh']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/live-preflight.yml', 'scripts/prepare-live-kickstart.sh', 'scripts/iso-preflight.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kickstart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: fedora:45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Inspect official Fedora image tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n scripts/prepare-live-kickstart.sh
+          bash -n scripts/iso-preflight.sh
+          dnf -y install pykickstart fedora-kickstarts
+          rpm -q pykickstart fedora-kickstarts
+          rpm -ql fedora-kickstarts | tee "$RUNNER_TEMP/kickstarts.txt"
+          base=$(grep -E '/fedora-live-workstation[.]ks$' "$RUNNER_TEMP/kickstarts.txt" | head -n 1)
+          test -f "$base"
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          bash scripts/prepare-live-kickstart.sh "$base" "$work/fedora-base.ks"
+          sha256sum "$work/fedora-base.ks" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo 'Official base validated only; no third-party packages or ISO built.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Record builder capacity and available tools
+        shell: bash
+        run: |
+          df -h .
+          dnf -q repoquery --available lorax lorax-lmc-novirt livecd-tools
+          if [[ -c /dev/kvm ]]; then echo 'KVM device exists'; else echo 'KVM not available in container'; fi
