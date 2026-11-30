@@ -31,6 +31,10 @@ jobs:
           set -e
           docker cp genesis-runtime-test:/home/genesis/results/. build/runtime-results/
           docker cp genesis-runtime-test:/home/genesis/.local/state/lucasta/. build/runtime-results/ || true
+          docker cp genesis-runtime-test:/tmp/runtime-package-manifest.txt build/runtime-results/ || true
+          echo "::group::Compositor diagnostics"
+          cat build/runtime-results/session.log || true
+          echo "::endgroup::"
           exit "$rc"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
