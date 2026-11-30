@@ -1,0 +1,3 @@
+# Lucasta First Setup
+
+Spanish first-login wizard prototype: welcome, font, accent and appearance. The heading uses the pinned MacShell rounded-rectangle shader masked by text, not a true glyph-specific refraction shader; graphical validation pending. The Apple SF Pro Rounded upload is not included because its embedded license restricts non-Apple use and redistribution. The selector offers installed fonts other than SF Pro; consider a reviewed OFL rounded font such as Nunito. The backend saves user-level MacShell preferences and a completion marker, not a system-wide GTK/Qt theme. Existing JSON fields are retained; run before MacShell starts to avoid settings races. First-run launch and packaging still need integration and runtime tests.
