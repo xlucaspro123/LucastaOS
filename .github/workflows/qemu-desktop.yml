@@ -30,8 +30,10 @@ jobs:
           cid=$(docker create genesis-qemu)
           trap 'docker rm "$cid" >/dev/null; sudo rm -rf "$root"' EXIT
           docker export "$cid" | sudo tar -xf - -C "$root"
-          sudo cp "$root/boot/genesis-vmlinuz" build/qemu-results/vmlinuz
-          sudo cp "$root/boot/genesis-initramfs.img" build/qemu-results/initramfs.img
+          sudo install -m 0600 -o "$(id -u)" -g "$(id -g)" "$root/boot/genesis-vmlinuz" build/qemu-results/vmlinuz
+          sudo install -m 0600 -o "$(id -u)" -g "$(id -g)" "$root/boot/genesis-initramfs.img" build/qemu-results/initramfs.img
+          test -r build/qemu-results/vmlinuz && test -r build/qemu-results/initramfs.img
+          test -s build/qemu-results/vmlinuz && test -s build/qemu-results/initramfs.img
           truncate -s 12G "$RUNNER_TEMP/genesis-guest.ext4"
           sudo mkfs.ext4 -q -F -d "$root" "$RUNNER_TEMP/genesis-guest.ext4"
           sudo chown "$(id -u):$(id -g)" "$RUNNER_TEMP/genesis-guest.ext4"
