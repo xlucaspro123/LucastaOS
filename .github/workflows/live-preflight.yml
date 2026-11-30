@@ -30,8 +30,9 @@ jobs:
           work=$(mktemp -d)
           trap 'rm -rf -- "$work"' EXIT
           git ls-remote --heads https://pagure.io/fedora-kickstarts.git | tee -a "$GITHUB_STEP_SUMMARY"
-          git clone --depth 1 https://pagure.io/fedora-kickstarts.git "$work/kickstarts"
-          echo "Default branch is a reference only, not a verified Fedora 45 release base." >> "$GITHUB_STEP_SUMMARY"
+          git clone --no-checkout https://pagure.io/fedora-kickstarts.git "$work/kickstarts"
+          git -C "$work/kickstarts" checkout --detach f3ffde6a446f7ff89d8ca3fb2417d9e4115ddd1f
+          echo "Pinned upstream main revision is a reference only, not a verified Fedora 45 release base." >> "$GITHUB_STEP_SUMMARY"
           git -C "$work/kickstarts" rev-parse HEAD | tee -a "$GITHUB_STEP_SUMMARY"
           base="$work/kickstarts/fedora-live-workstation.ks"
           test -f "$base"
