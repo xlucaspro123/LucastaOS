@@ -31,10 +31,13 @@ jobs:
           trap 'rm -rf -- "$work"' EXIT
           upstream=https://forge.fedoraproject.org/releng/spin-kickstarts.git
           git ls-remote --heads "$upstream" | tee -a "$GITHUB_STEP_SUMMARY"
-          git clone --branch f45 --single-branch "$upstream" "$work/kickstarts"
+          git clone --no-checkout "$upstream" "$work/kickstarts"
+          git -C "$work/kickstarts" checkout --detach 1fde2f3ee74a256dffb15b0719c8cce85c5e5658
+          find "$work/kickstarts" -name "*.ks" -print | sort
           git -C "$work/kickstarts" rev-parse HEAD | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "Fedora 45 reference source; revision recorded for review." >> "$GITHUB_STEP_SUMMARY"
-          base="$work/kickstarts/fedora-live-workstation.ks"
+          echo "Pinned Forge main reference; release alignment is not yet verified." >> "$GITHUB_STEP_SUMMARY"
+          base=$(find "$work/kickstarts" -name "fedora-live-workstation.ks" -print -quit)
+          if [[ -z "$base" ]]; then base=$(find "$work/kickstarts" -name "fedora-live-base.ks" -print -quit); fi
           test -f "$base"
           bash scripts/prepare-live-kickstart.sh "$base" "$work/fedora-base.ks"
           sha256sum "$work/fedora-base.ks" | tee -a "$GITHUB_STEP_SUMMARY"
