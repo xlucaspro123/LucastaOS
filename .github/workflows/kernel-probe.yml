@@ -1,0 +1,36 @@
+name: Genesis Fedora kernel boot
+on:
+  push:
+    branches: ['genesis/**']
+    paths: ['.github/workflows/kernel-probe.yml', 'scripts/kernel-probe.sh']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/kernel-probe.yml', 'scripts/kernel-probe.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare official Fedora kernel in disposable container
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/genesis-kernel"
+          docker run --rm -v "$RUNNER_TEMP/genesis-kernel:/out" fedora:45 bash -euc '
+            dnf -y install kernel-core
+            rpm -q kernel-core
+            image=$(find /usr/lib/modules -name vmlinuz -type f -print -quit)
+            test -f "$image"
+            cp "$image" /out/vmlinuz
+            sha256sum /out/vmlinuz
+          '
+      - name: Install emulator and diagnostic tools
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 busybox-static cpio
+      - name: Boot Fedora kernel without a guest disk
+        run: bash scripts/kernel-probe.sh "$RUNNER_TEMP/genesis-kernel/vmlinuz"
