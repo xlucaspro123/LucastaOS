@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 : "${XDG_RUNTIME_DIR:?Missing session runtime directory}"
 : "${HYPRLAND_INSTANCE_SIGNATURE:?Not in a Hyprland session}"
-# One shell per compositor instance. Do not start MacLock until validated.
+: "${WAYLAND_DISPLAY:?Missing Wayland display}"
 exec 9>"$XDG_RUNTIME_DIR/lucasta-macshell-$HYPRLAND_INSTANCE_SIGNATURE.lock"
 flock -n 9 || exit 0
 config="${XDG_CONFIG_HOME:-$HOME/.config}"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/lucasta"
+mkdir -p "$state"
+command -v qs >/dev/null
 marker="$config/lucasta/first-setup.json"
 if [[ ! -f "$marker" ]]; then
-  # Run before the shell so both cannot write settings concurrently.
-  qs -p /usr/share/lucasta/quickshell/FirstSetup/shell.qml || true
+  if ! qs -p /usr/share/lucasta/quickshell/FirstSetup/shell.qml >"$state/first-setup.log" 2>&1; then
+    echo "First Setup failed; see $state/first-setup.log" >&2
+  fi
 fi
 pending="$config/lucasta/pending-appearance.json"
 if [[ -f "$pending" ]]; then
@@ -19,4 +24,5 @@ if [[ -f "$pending" ]]; then
     echo "Lucasta appearance update failed; keeping pending settings" >&2
   fi
 fi
-exec qs -c MacShell
+echo "Starting MacShell; log: $state/macshell.log" >&2
+exec qs -c MacShell >>"$state/macshell.log" 2>&1
