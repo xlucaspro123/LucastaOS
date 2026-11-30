@@ -1,0 +1,47 @@
+name: Genesis systemd boot
+on:
+  push:
+    branches: ['genesis/**']
+    paths: ['.github/workflows/systemd-probe.yml', 'scripts/systemd-probe.sh']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/systemd-probe.yml', 'scripts/systemd-probe.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  systemd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build RAM-only Fedora diagnostic root
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/genesis-systemd"
+          docker run --rm -v "$GITHUB_WORKSPACE/scripts:/scripts:ro" -v "$RUNNER_TEMP/genesis-systemd:/out" fedora:45 bash -euc 'dnf -y install cpio gzip findutils; bash /scripts/systemd-probe.sh /out'
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86
+      - name: Boot systemd in isolated QEMU
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/genesis-systemd"
+          set +e
+          timeout 240s qemu-system-x86_64 -machine q35,accel=tcg -cpu max -m 3072 -smp 2 -display none -monitor none -serial stdio -net none -no-reboot -kernel "$root/vmlinuz" -initrd "$root/initramfs.gz" -append 'console=ttyS0 rdinit=/init rd.systemd.unit=genesis-probe.target systemd.unit=genesis-probe.target panic=1' > "$root/boot.log" 2>&1
+          rc=$?
+          set -e
+          tail -n 160 "$root/boot.log"
+          [[ "$rc" == 0 ]]
+          grep -Eq '(^|[[:space:]])LUCasta_GENESIS_SYSTEMD_OK[[:space:]]*$' "$root/boot.log"
+          ! grep -Fq 'Kernel panic' "$root/boot.log"
+      - name: Save serial log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: genesis-systemd-log
+          path: ${{ runner.temp }}/genesis-systemd/boot.log
+          if-no-files-found: warn
+          retention-days: 3
