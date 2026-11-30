@@ -1,0 +1,58 @@
+name: Genesis diagnostic ISO boot
+on:
+  push:
+    branches: ['genesis/**']
+    paths: ['.github/workflows/diagnostic-iso.yml','scripts/build-diagnostic-iso.sh']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/diagnostic-iso.yml','scripts/build-diagnostic-iso.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Get official Fedora kernel
+        run: |
+          mkdir -p "$RUNNER_TEMP/genesis-iso"
+          docker run --rm -v "$RUNNER_TEMP/genesis-iso:/out" fedora:45 bash -euc 'dnf -y install kernel-core; image=$(find /usr/lib/modules -name vmlinuz -type f -print -quit); test -f "$image"; cp "$image" /out/vmlinuz'
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 busybox-static cpio grub-pc-bin grub-common xorriso
+      - name: Build diagnostic ISO
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/genesis-iso"
+          mkdir -p "$out/root/bin"
+          cp "$(command -v busybox)" "$out/root/bin/busybox"
+          printf '%s\n' '#!/bin/busybox sh' '/bin/busybox echo LUCASTA_DIAGNOSTIC_ISO_OK' '/bin/busybox uname -a' '/bin/busybox poweroff -f' > "$out/root/init"
+          chmod 755 "$out/root/init"
+          (cd "$out/root" && find . -print0 | cpio --null -o --format=newc --quiet | gzip -n > "$out/initramfs.gz")
+          bash scripts/build-diagnostic-iso.sh "$out/vmlinuz" "$out/initramfs.gz" "$out/genesis-diagnostic.iso"
+          (cd "$out" && sha256sum genesis-diagnostic.iso > SHA256SUMS)
+      - name: Boot from virtual optical disk (BIOS)
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/genesis-iso"
+          set +e
+          timeout 180s qemu-system-x86_64 -machine q35,accel=tcg -cpu max -m 1024 -smp 2 -display none -serial stdio -monitor none -net none -no-reboot -boot d -cdrom "$out/genesis-diagnostic.iso" > "$out/boot.log" 2>&1
+          rc=$?
+          set -e
+          tail -n 100 "$out/boot.log"
+          [[ "$rc" == 0 ]]
+          grep -Eq '^LUCASTA_DIAGNOSTIC_ISO_OK[[:space:]]*$' "$out/boot.log"
+          ! grep -Fq 'Kernel panic' "$out/boot.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: genesis-diagnostic-iso
+          path: |
+            ${{ runner.temp }}/genesis-iso/genesis-diagnostic.iso
+            ${{ runner.temp }}/genesis-iso/SHA256SUMS
+            ${{ runner.temp }}/genesis-iso/boot.log
+          if-no-files-found: error
+          retention-days: 3
