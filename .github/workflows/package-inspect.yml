@@ -1,0 +1,50 @@
+name: Genesis package inspection
+on:
+  push:
+    branches: ['genesis/**']
+    paths: ['.github/workflows/package-inspect.yml', 'packages/lucasta-desktop.spec', 'scripts/build-desktop-rpm.sh']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/package-inspect.yml', 'packages/lucasta-desktop.spec', 'scripts/build-desktop-rpm.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: fedora:45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Rebuild and inspect without installing desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          dnf -y install git rpm-build rpm cpio tar gzip findutils
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          revision=$(sed -n 's/^commit=//p' packages/macshell.lock)
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          git init -q "$work/source"
+          git -C "$work/source" fetch --depth=1 https://github.com/xlucaspro123/MacShell-For-LucastaOS.git "$revision"
+          git -C "$work/source" checkout --detach FETCH_HEAD
+          bash scripts/build-desktop-rpm.sh "$work/source" "$work/output"
+          rpmfile=$(find "$work/output" -name '*.rpm' -print -quit)
+          test -n "$rpmfile"
+          rpm -qp --scripts "$rpmfile"
+          rpm -qp --requires "$rpmfile" | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir "$work/extracted"
+          (cd "$work/extracted" && rpm2cpio "$rpmfile" | cpio -id --quiet --no-absolute-filenames)
+          for dir in MacShell MacLock; do
+            while IFS= read -r -d '' file; do
+              rel=${file#"$work/source/"}
+              cmp "$file" "$work/extracted/usr/share/lucasta/quickshell/$rel"
+            done < <(find "$work/source/$dir" -type f \( -name '*.qml' -o -name '*.frag' -o -name '*.qsb' -o -name '*.svg' \) -print0)
+          done
+          cmp "$work/source/LICENSE" "$work/extracted/usr/share/licenses/macshell/LICENSE"
+          test -x "$work/extracted/usr/libexec/lucasta/start-session"
+          test -x "$work/extracted/usr/libexec/lucasta/start-macshell"
+          echo 'RPM extracted; QML, shader and SVG assets compared; upstream license verified.' >> "$GITHUB_STEP_SUMMARY"
