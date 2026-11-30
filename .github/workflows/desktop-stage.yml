@@ -58,7 +58,17 @@ jobs:
           git -C "$work/source" fetch --depth=1 https://github.com/xlucaspro123/MacShell-For-LucastaOS.git "$revision"
           git -C "$work/source" checkout --detach FETCH_HEAD
           bash scripts/build-desktop-rpm.sh "$work/source" "$work/output"
+          mkdir -p "$GITHUB_WORKSPACE/build/out"
+          cp "$work/output/"*.rpm "$GITHUB_WORKSPACE/build/out/"
+          (cd "$GITHUB_WORKSPACE/build/out" && sha256sum -- *.rpm > SHA256SUMS)
           rpm -qpl "$work/output/"*.rpm
           rpm -qpR "$work/output/"*.rpm
           sha256sum "$work/output/"*.rpm
-          echo 'Experimental RPM build only; no package installed or published.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Experimental RPM build only; no package installed or released.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload experimental build for inspection
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lucasta-desktop-experimental
+          path: build/out/
+          if-no-files-found: error
+          retention-days: 3
