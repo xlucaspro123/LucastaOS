@@ -1,6 +1,6 @@
 Name:           lucasta-desktop
 Version:        0.0.1
-Release:        0.2%{?dist}
+Release:        0.3%{?dist}
 Summary:        Experimental Lucasta OS desktop integration
 License:        MIT
 URL:            https://github.com/xlucaspro123/LucastaOS
@@ -11,6 +11,8 @@ Requires:       quickshell >= 0.3.0
 Requires:       kitty
 Requires:       util-linux
 Requires:       qt6-qtshadertools
+Requires:       fontconfig
+Requires:       qt6-qtdeclarative
 
 %description
 Experimental desktop session integrating original MacShell on Fedora.
@@ -29,8 +31,11 @@ cp -a usr %{buildroot}/
 %license /usr/share/licenses/macshell/LICENSE
 /usr/share/lucasta
 /usr/share/wayland-sessions/lucasta.desktop
+/usr/share/applications/lucasta-fonts.desktop
 /usr/libexec/lucasta
 
 %changelog
+* Mon Nov 30 2026 Lucasta OS contributors - 0.0.1-0.3
+- Add optional user font importer and appearance settings.
 * Mon Nov 30 2026 Lucasta OS contributors - 0.0.1-0.2
 - Account for installed upstream license in RPM manifest.
