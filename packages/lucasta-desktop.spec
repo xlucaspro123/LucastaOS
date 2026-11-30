@@ -1,6 +1,6 @@
 Name:           lucasta-desktop
 Version:        0.0.1
-Release:        0.1%{?dist}
+Release:        0.2%{?dist}
 Summary:        Experimental Lucasta OS desktop integration
 License:        MIT
 URL:            https://github.com/xlucaspro123/LucastaOS
@@ -26,9 +26,11 @@ mkdir -p %{buildroot}
 cp -a usr %{buildroot}/
 
 %files
-%license usr/share/licenses/macshell/LICENSE
+%license /usr/share/licenses/macshell/LICENSE
 /usr/share/lucasta
 /usr/share/wayland-sessions/lucasta.desktop
 /usr/libexec/lucasta
 
 %changelog
+* Mon Nov 30 2026 Lucasta OS contributors - 0.0.1-0.2
+- Account for installed upstream license in RPM manifest.
