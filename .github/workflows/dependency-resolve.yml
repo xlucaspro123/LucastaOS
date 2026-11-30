@@ -1,0 +1,32 @@
+name: Genesis dependency resolution
+on:
+  push:
+    branches: ['genesis/**']
+    paths: ['.github/workflows/dependency-resolve.yml', 'packages/fedora45-candidate.txt']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/dependency-resolve.yml', 'packages/fedora45-candidate.txt']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: fedora:45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Resolve candidate RPM transaction without installing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t packages < <(grep -Ev '^(#|[[:space:]]*$)' packages/fedora45-candidate.txt)
+          url=https://download.copr.fedorainfracloud.org/results/nett00n/hyprland/fedora-45-x86_64/
+          mkdir -p /tmp/lucasta-rpms
+          dnf -y --repofrompath="candidate,$url" --setopt=candidate.gpgcheck=1 --setopt=candidate.gpgkey="${url}pubkey.gpg" --downloadonly --destdir=/tmp/lucasta-rpms install "${packages[@]}" qt6-qtshadertools pipewire wireplumber NetworkManager 2>&1 | tee /tmp/resolve.log
+          find /tmp/lucasta-rpms -name '*.rpm' -printf '%f\n' | sort | tee -a "$GITHUB_STEP_SUMMARY"
+          test -n "$(find /tmp/lucasta-rpms -name '*.rpm' -print -quit)"
+          echo 'Download-only transaction; trust and runtime not verified.' >> "$GITHUB_STEP_SUMMARY"
