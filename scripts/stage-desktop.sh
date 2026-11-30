@@ -8,4 +8,6 @@ install -Dm644 "$root/configs/hypr/hyprland.lua" "$dest/usr/share/lucasta/defaul
 install -Dm644 "$root/configs/session/lucasta.desktop" "$dest/usr/share/wayland-sessions/lucasta.desktop"
 install -Dm755 "$root/scripts/start-session" "$dest/usr/libexec/lucasta/start-session"
 install -Dm755 "$root/scripts/start-macshell" "$dest/usr/libexec/lucasta/start-macshell"
+install -Dm644 "$root/setup/shell.qml" "$dest/usr/share/lucasta/quickshell/FirstSetup/shell.qml"
+install -Dm755 "$root/setup/apply-setup.py" "$dest/usr/libexec/lucasta/apply-setup.py"
 echo "Experimental desktop tree staged; not installed."
