@@ -1,0 +1,3 @@
+# Genesis package milestone
+
+The Fedora 45 build in run https://github.com/xlucaspro123/LucastaOS/actions/runs/46442879888 produced lucasta-desktop-0.0.1-0.2.fc45.noarch.rpm. SHA256: 52ef23e413583bdb9747ed0f1d06e4211fc5ae237de08e3be01cd54bd54b61e4. The experimental artifact is retained for three days. The build succeeded, but this is not a signed release or a validated desktop. Fedora RPM build policies normalize script shebangs and may generate Python bytecode; the QML/shader assets must be compared after RPM extraction. Review upstream asset licensing and project licensing before distribution. No automatic installation or release.
