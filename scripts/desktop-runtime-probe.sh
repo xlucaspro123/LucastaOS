@@ -27,13 +27,26 @@ for i in $(seq 1 60); do
 done
 hyprctl version
 hyprctl -j monitors > "$out/monitors.json"
+if ! python3 -c 'import json,sys; assert len(json.load(open(sys.argv[1]))) > 0' "$out/monitors.json"; then
+  hyprctl output create headless
+  sleep 2
+  hyprctl -j monitors > "$out/monitors.json"
+fi
+python3 -c 'import json,sys; assert len(json.load(open(sys.argv[1]))) > 0' "$out/monitors.json"
+hyprctl configerrors > "$out/config-errors.txt"
+if [[ -s "$out/config-errors.txt" ]] && grep -q "[^[:space:]]" "$out/config-errors.txt"; then cat "$out/config-errors.txt"; exit 1; fi
 # First Setup is intentionally not bypassed. Automated interaction is a later gate.
 # Capture the initial compositor frame, and collect evidence without claiming shell readiness.
 socket=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'wayland-*' -printf '%f\n' | head -n1)
 test -n "$socket"
 export WAYLAND_DISPLAY="$socket"
-hyprctl -j clients > "$out/clients.json"
 sleep 5
+hyprctl -j clients > "$out/clients.json"
+hyprctl -j layers > "$out/layers.json"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/lucasta"
+for log in first-setup.log macshell.log; do
+  [[ ! -f "$state/$log" ]] || cp "$state/$log" "$out/"
+done
 grim "$out/initial-frame.png"
 test -s "$out/initial-frame.png"
 kill -0 "$pid"
