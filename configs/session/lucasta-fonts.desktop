@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Lucasta — Fuentes y apariencia
+Comment=Importar fuentes y personalizar el escritorio
+Exec=qs -p /usr/share/lucasta/quickshell/FirstSetup/shell.qml
+Type=Application
+Categories=Settings;DesktopSettings;
+Terminal=false
