@@ -11,4 +11,12 @@ if [[ ! -f "$marker" ]]; then
   # Run before the shell so both cannot write settings concurrently.
   qs -p /usr/share/lucasta/quickshell/FirstSetup/shell.qml || true
 fi
+pending="$config/lucasta/pending-appearance.json"
+if [[ -f "$pending" ]]; then
+  if /usr/bin/python3 /usr/libexec/lucasta/apply-setup.py --pending; then
+    rm -f -- "$pending"
+  else
+    echo "Lucasta appearance update failed; keeping pending settings" >&2
+  fi
+fi
 exec qs -c MacShell
