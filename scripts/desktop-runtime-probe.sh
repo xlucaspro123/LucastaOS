@@ -9,14 +9,26 @@ command -v Hyprland hyprctl qs grim dbus-run-session
 rpm -q hyprland quickshell lucasta-desktop
 export QT_QPA_PLATFORM=wayland
 export LIBGL_ALWAYS_SOFTWARE=1
-# Launch actual session on a headless compositor backend, where supported.
-export AQ_BACKENDS=headless
+# Nested Wayland compositor, no host GPU or display socket required.
+unset AQ_BACKENDS WLR_BACKENDS WLR_LIBINPUT_NO_DEVICES
 export AQ_NO_MODIFIERS=1
-export WLR_BACKENDS=headless
-export WLR_LIBINPUT_NO_DEVICES=1
+mkdir -p "$HOME/.cache/hyprland"
 pid=""
-cleanup(){ if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; }
+weston_pid=""
+cleanup(){
+  if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+  if [[ -n "$weston_pid" ]]; then kill "$weston_pid" 2>/dev/null || true; wait "$weston_pid" 2>/dev/null || true; fi
+}
 trap cleanup EXIT
+weston --backend=headless-backend.so --renderer=gl --socket=genesis-parent --width=1280 --height=720 --idle-time=0 > "$out/weston.log" 2>&1 &
+weston_pid=$!
+for i in $(seq 1 20); do
+  kill -0 "$weston_pid" || { cat "$out/weston.log"; exit 1; }
+  [[ ! -S "$XDG_RUNTIME_DIR/genesis-parent" ]] || break
+  sleep 1
+done
+test -S "$XDG_RUNTIME_DIR/genesis-parent"
+export WAYLAND_DISPLAY=genesis-parent
 /usr/libexec/lucasta/start-session > "$out/session.log" 2>&1 &
 pid=$!
 for i in $(seq 1 60); do
