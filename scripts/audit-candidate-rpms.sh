@@ -4,12 +4,13 @@ set -euo pipefail
 [[ $# == 1 ]] || exit 2
 out=$(realpath "$1")
 test -d "$out"
-url=https://download.copr.fedorainfracloud.org/results/nett00n/hyprland/fedora-45-x86_64/
+project=https://download.copr.fedorainfracloud.org/results/nett00n/hyprland/
+url="${project}fedora-45-x86_64/"
 mkdir -p "$out/rpms"
 mapfile -t packages < <(grep -Ev '^(#|[[:space:]]*$)' packages/fedora45-candidate.txt)
-curl --fail --location --proto '=https' --output "$out/candidate-key.gpg" "${url}pubkey.gpg"
+curl --fail --location --proto '=https' --output "$out/candidate-key.gpg" "${project}pubkey.gpg"
 gpg --batch --show-keys --with-fingerprint "$out/candidate-key.gpg" > "$out/key-fingerprint.txt"
-dnf -y --repofrompath="candidate,$url" --setopt=candidate.gpgcheck=1 --setopt=candidate.gpgkey="${url}pubkey.gpg" download --destdir="$out/rpms" "${packages[@]}"
+dnf -y --repofrompath="candidate,$url" --setopt=candidate.gpgcheck=1 --setopt=candidate.gpgkey="${project}pubkey.gpg" download --destdir="$out/rpms" "${packages[@]}"
 # Isolated RPM database: cryptographic consistency with the fetched key,
 # NOT independent authentication or source approval.
 mkdir -p "$out/rpmdb"
