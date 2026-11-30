@@ -29,16 +29,16 @@ jobs:
           rpm -q pykickstart
           work=$(mktemp -d)
           trap 'rm -rf -- "$work"' EXIT
-          git ls-remote --heads https://pagure.io/fedora-kickstarts.git | tee -a "$GITHUB_STEP_SUMMARY"
-          git clone --no-checkout https://pagure.io/fedora-kickstarts.git "$work/kickstarts"
-          git -C "$work/kickstarts" checkout --detach f3ffde6a446f7ff89d8ca3fb2417d9e4115ddd1f
-          echo "Pinned upstream main revision is a reference only, not a verified Fedora 45 release base." >> "$GITHUB_STEP_SUMMARY"
+          upstream=https://forge.fedoraproject.org/releng/spin-kickstarts.git
+          git ls-remote --heads "$upstream" | tee -a "$GITHUB_STEP_SUMMARY"
+          git clone --branch f45 --single-branch "$upstream" "$work/kickstarts"
           git -C "$work/kickstarts" rev-parse HEAD | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Fedora 45 reference source; revision recorded for review." >> "$GITHUB_STEP_SUMMARY"
           base="$work/kickstarts/fedora-live-workstation.ks"
           test -f "$base"
           bash scripts/prepare-live-kickstart.sh "$base" "$work/fedora-base.ks"
           sha256sum "$work/fedora-base.ks" | tee -a "$GITHUB_STEP_SUMMARY"
-          echo 'Reference base validated only; Fedora 45 release matching still pending; no ISO built.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Reference base syntax validated only; no ISO built.' >> "$GITHUB_STEP_SUMMARY"
       - name: Record builder capacity and available tools
         shell: bash
         run: |
