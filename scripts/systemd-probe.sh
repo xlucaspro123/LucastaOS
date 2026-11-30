@@ -9,12 +9,15 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 root="$work/root"
 mkdir -p "$root"
-dnf -y --releasever=45 --installroot="$root" --setopt=install_weak_deps=False install systemd systemd-udev bash coreutils kernel-core
+dnf -y --use-host-config --releasever=45 --installroot="$root" --setopt=install_weak_deps=False install systemd systemd-udev bash coreutils kernel-core
 image=$(find "$root/usr/lib/modules" -name vmlinuz -type f -print -quit)
 test -f "$image"
 cp "$image" "$out/vmlinuz"
 # This is a RAM-only diagnostic initramfs, not an installation image.
 mkdir -p "$root/etc/systemd/system/genesis-probe.target.wants"
+rpm --root "$root" -q systemd systemd-udev kernel-core
+rpm --root "$root" -qa | sort > "$out/packages.txt"
+test -x "$root/usr/lib/systemd/systemd"
 cat > "$root/etc/systemd/system/genesis-probe.target" <<'EOF'
 [Unit]
 Description=Genesis diagnostic boot
