@@ -21,12 +21,13 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/genesis-iso"
           docker run --rm -v "$RUNNER_TEMP/genesis-iso:/out" fedora:45 bash -euc 'dnf -y install kernel-core; image=$(find /usr/lib/modules -name vmlinuz -type f -print -quit); test -f "$image"; cp "$image" /out/vmlinuz'
-      - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 busybox-static cpio grub-pc-bin grub-common xorriso
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 busybox-static cpio grub-pc-bin grub-common xorriso mtools
       - name: Build diagnostic ISO
         shell: bash
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/genesis-iso"
+          command -v mformat grub-mkrescue xorriso
           mkdir -p "$out/root/bin"
           cp "$(command -v busybox)" "$out/root/bin/busybox"
           printf '%s\n' '#!/bin/busybox sh' '/bin/busybox echo LUCASTA_DIAGNOSTIC_ISO_OK' '/bin/busybox uname -a' '/bin/busybox poweroff -f' > "$out/root/init"
