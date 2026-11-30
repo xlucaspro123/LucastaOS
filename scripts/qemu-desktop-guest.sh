@@ -2,7 +2,7 @@
 # Runs only in the disposable QEMU guest, via the diagnostic systemd service.
 set -euo pipefail
 export HOME=/home/genesis XDG_RUNTIME_DIR=/run/user/10001
-export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Hyprland
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Hyprland QT_QPA_PLATFORM=wayland
 export LIBGL_ALWAYS_SOFTWARE=1 LIBSEAT_BACKEND=seatd
 mkdir -p "$HOME/.cache/hyprland"
 out="$HOME/results"
@@ -12,7 +12,19 @@ echo GENESIS_DESKTOP_GUEST_STARTED
 ls -l /dev/dri || true
 /usr/libexec/lucasta/start-session > "$out/session.log" 2>&1 &
 pid=$!
-trap 'kill "$pid" 2>/dev/null || true; cat "$out/session.log" || true' EXIT
+cleanup(){
+  status=$?
+  trap - EXIT
+  cp -a "$XDG_RUNTIME_DIR/hypr" "$out/hypr-runtime" 2>/dev/null || true
+  cp -a "$HOME/.local/state/lucasta/." "$out/" 2>/dev/null || true
+  for log in session.log first-setup.log macshell.log; do
+    if [[ -f "$out/$log" ]]; then echo "=== $log ==="; tail -n 100 "$out/$log"; fi
+  done
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  exit "$status"
+}
+trap cleanup EXIT
 ready=0
 for i in $(seq 1 60); do
   kill -0 "$pid" || exit 1
@@ -30,10 +42,20 @@ cat "$out/config-errors.txt"
 socket=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'wayland-*' -printf '%f\n' | head -n1)
 test -n "$socket"
 export WAYLAND_DISPLAY="$socket"
-sleep 10
-hyprctl -j clients | tee "$out/clients.json"
-hyprctl -j layers | tee "$out/layers.json"
-grim "$out/initial-frame.png"
+dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE || true
+# Save the first frame before potentially slow IPC queries.
+for i in $(seq 1 3); do
+  if timeout 20s grim "$out/initial-frame.png" && test -s "$out/initial-frame.png"; then break; fi
+  sleep 2
+done
 test -s "$out/initial-frame.png"
+for query in clients layers; do
+  for i in $(seq 1 3); do
+    if timeout 20s hyprctl -j "$query" > "$out/$query.json" && python3 -m json.tool "$out/$query.json" >/dev/null; then break; fi
+    sleep 2
+  done
+  python3 -m json.tool "$out/$query.json" >/dev/null
+  cat "$out/$query.json"
+done
 echo GENESIS_DESKTOP_FRAME_CAPTURED
 # First Setup and MacShell are separate readiness gates.
