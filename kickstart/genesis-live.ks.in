@@ -1,0 +1,15 @@
+# Experimental template ONLY; not a runnable Kickstart.
+# Incorporate a vetted Fedora 45 live base and reviewed signed repository definitions.
+# No storage directives here: live boot testing first.
+%packages
+@core
+hyprland
+quickshell
+xdg-desktop-portal-hyprland
+kitty
+pipewire
+wireplumber
+NetworkManager
+qt6-qtshadertools
+%end
+# Overlay must be installed from a reviewed RPM before image construction.
