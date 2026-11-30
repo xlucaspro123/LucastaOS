@@ -1,0 +1,3 @@
+# Desktop integration (experimental)
+
+The MacShell fork is pinned in packages/macshell.lock. Stage original tracked files with scripts/stage-macshell.sh into a fresh packaging directory; do not run upstream install.sh in the image builder. This keeps installation policy under Lucasta OS while preserving upstream UI. The staged path is not a Quickshell session configuration yet. Before deploying defaults, review assets and notices, inspect upstream startup scripts, verify the RPM trust chain and run a disposable graphical session test. Do not enable MacLock until PAM, lock recovery and suspend tests pass. Do not enable automatic upstream updates in the image.
