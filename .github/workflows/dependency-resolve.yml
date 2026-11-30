@@ -26,7 +26,7 @@ jobs:
           mapfile -t packages < <(grep -Ev '^(#|[[:space:]]*$)' packages/fedora45-candidate.txt)
           url=https://download.copr.fedorainfracloud.org/results/nett00n/hyprland/fedora-45-x86_64/
           mkdir -p /tmp/lucasta-rpms
-          dnf -y --repofrompath="candidate,$url" --setopt=candidate.gpgcheck=1 --setopt=candidate.gpgkey="${url}pubkey.gpg" --downloadonly --destdir=/tmp/lucasta-rpms install "${packages[@]}" qt6-qtshadertools pipewire wireplumber NetworkManager 2>&1 | tee /tmp/resolve.log
+          dnf -y --repofrompath="candidate,$url" --setopt=candidate.gpgcheck=1 --setopt=candidate.gpgkey="${url}pubkey.gpg" install --downloadonly --destdir=/tmp/lucasta-rpms "${packages[@]}" qt6-qtshadertools pipewire wireplumber NetworkManager 2>&1 | tee /tmp/resolve.log
           find /tmp/lucasta-rpms -name '*.rpm' -printf '%f\n' | sort | tee -a "$GITHUB_STEP_SUMMARY"
           test -n "$(find /tmp/lucasta-rpms -name '*.rpm' -print -quit)"
           echo 'Download-only transaction; trust and runtime not verified.' >> "$GITHUB_STEP_SUMMARY"
