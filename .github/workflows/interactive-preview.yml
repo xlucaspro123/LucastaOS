@@ -33,22 +33,24 @@ jobs:
           sudo bash scripts/build-desktop-preview-iso.sh "$root" "$PWD/build/interactive-test" interactive-test
           sudo chown -R "$(id -u):$(id -g)" build/interactive-test
           (cd build/interactive-test && sha256sum -c SHA256SUMS)
-      - name: Verify interactive session stays alive
+      - name: Verify first setup and sustained MacShell session
         run: |
           set -euo pipefail
           mkdir -p build/interactive-report
           qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 6144 -cdrom build/interactive-test/genesis-interactive-test.iso -boot d -vga none -device virtio-vga -display none -serial file:build/interactive-report/serial.log -monitor "unix:$RUNNER_TEMP/genesis-monitor,server=on,wait=off" -nic none -no-reboot &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
-          for i in $(seq 1 240); do
+          for i in $(seq 1 540); do
             kill -0 "$pid"
-            if grep -q GENESIS_INTERACTIVE_SESSION_PERSISTED build/interactive-report/serial.log 2>/dev/null; then break; fi
+            if grep -q GENESIS_INTERACTIVE_DESKTOP_SOAK_OK build/interactive-report/serial.log 2>/dev/null; then break; fi
             sleep 2
           done
           tail -n 180 build/interactive-report/serial.log || true
           grep -q GENESIS_OPTICAL_ROOT_READY build/interactive-report/serial.log
           grep -q GENESIS_INTERACTIVE_SESSION_READY build/interactive-report/serial.log
           grep -q GENESIS_INTERACTIVE_SESSION_PERSISTED build/interactive-report/serial.log
+          grep -q GENESIS_INTERACTIVE_MACSHELL_READY build/interactive-report/serial.log
+          grep -q GENESIS_INTERACTIVE_DESKTOP_SOAK_OK build/interactive-report/serial.log
           kill -0 "$pid"
           python3 - <<'PY'
           import os, socket, time
