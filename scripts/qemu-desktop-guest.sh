@@ -9,6 +9,16 @@ out="$HOME/results"
 mkdir -p "$out"
 exec > >(tee "$out/guest-session.log") 2>&1
 echo GENESIS_DESKTOP_GUEST_STARTED
+# Diagnostic guest uses a private D-Bus session, not a normal systemd user session.
+pipewire > "$out/pipewire.log" 2>&1 &
+for i in $(seq 1 15); do
+  [[ -S "$XDG_RUNTIME_DIR/pipewire-0" ]] && break
+  sleep 1
+done
+test -S "$XDG_RUNTIME_DIR/pipewire-0"
+wireplumber > "$out/wireplumber.log" 2>&1 &
+pipewire-pulse > "$out/pipewire-pulse.log" 2>&1 &
+echo GENESIS_PIPEWIRE_SOCKET_READY
 # Test the original shell separately from the interactive onboarding in this disposable guest.
 if grep -qw genesis.test=macshell /proc/cmdline; then
   /usr/bin/python3 /usr/libexec/lucasta/apply-setup.py System "#a855f7" dark
@@ -22,7 +32,7 @@ cleanup(){
   trap - EXIT
   cp -a "$XDG_RUNTIME_DIR/hypr" "$out/hypr-runtime" 2>/dev/null || true
   cp -a "$HOME/.local/state/lucasta/." "$out/" 2>/dev/null || true
-  for log in session.log first-setup.log macshell.log; do
+  for log in session.log first-setup.log macshell.log pipewire.log wireplumber.log pipewire-pulse.log; do
     if [[ -f "$out/$log" ]]; then echo "=== $log ==="; tail -n 100 "$out/$log"; fi
   done
   kill "$pid" 2>/dev/null || true
