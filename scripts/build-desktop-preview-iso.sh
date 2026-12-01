@@ -47,7 +47,7 @@ chmod 0755 "$work/init/init"
 # BusyBox loop mounting needs the loop driver available.
 sed -i 's/sr_mod isofs/sr_mod loop isofs/' "$work/init/init"
 (cd "$work/init" && find . -print0 | cpio --null -o -H newc | gzip -1) > "$work/tree/boot/initramfs.gz"
-mksquashfs "$root" "$work/tree/rootfs.squashfs" -noappend -comp zstd -processors 2 -e boot/genesis-initramfs.img tmp/candidates tmp/macshell tmp/local-rpm src
+mksquashfs "$root" "$work/tree/rootfs.squashfs" -noappend -comp zstd -processors 2 -e boot/genesis-initramfs.img tmp/candidates tmp/macshell tmp/local-rpm src .dockerenv run/.containerenv
 cat > "$work/tree/boot/grub/grub.cfg" <<'GRUB'
 set timeout=0
 set default=0
@@ -62,6 +62,7 @@ if [[ "$mode" == interactive || "$mode" == interactive-test ]]; then
   test ! -e "$root/etc/systemd/system/genesis-guest.service"
   sed -i 's/experimental optical diagnostic/interactive experimental preview/; s/ genesis.test=macshell//' "$work/tree/boot/grub/grub.cfg"
   name=genesis-interactive-preview.iso
+  # Avoid inheriting container markers from the exported OCI root.
   if [[ "$mode" == interactive-test ]]; then
     sed -i 's/rdinit=\/init$/rdinit=\/init genesis.interactive_test=1/' "$work/tree/boot/grub/grub.cfg"
     name=genesis-interactive-test.iso
