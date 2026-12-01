@@ -7,7 +7,7 @@ import Quickshell.Io
 FloatingWindow {
     id: win
     implicitWidth: 900
-    implicitHeight: 620
+    implicitHeight: 720
     title: "Instalar Lucasta OS — simulador"
     color: "#16131e"
     property int step: 0
@@ -16,7 +16,31 @@ FloatingWindow {
     property int minimum: 40
     property int reserve: 20
     property bool reviewed: false
-    property var steps: ["Bienvenida", "Discos", "Espacio", "Revisión"]
+    property var steps: ["Bienvenida", "Discos", "Tipo", "Espacio", "Revisión"]
+    property string installMode: "alongside"
+    property string firmware: "uefi"
+    property var volumePlan: null
+    property string planStatus: ""
+    function requestPlan() {
+        reviewed = false
+        volumePlan = null
+        planStatus = "Calculando…"
+        planner.command = ["/usr/bin/python3", "/usr/libexec/lucasta/storage-plan.py", String(available), String(allocated), firmware]
+        planner.running = true
+    }
+    Process {
+        id: planner
+        stdout: StdioCollector { id: planOutput }
+        onExited: (code, status) => {
+            if (code !== 0) { win.planStatus = "No se pudo validar el reparto."; return }
+            try {
+                const p = JSON.parse(planOutput.text)
+                if (p.mode !== "simulation" || p.installationEnabled !== false || p.allocationGB !== win.allocated || p.capacityGB !== win.available || p.firmware !== win.firmware || p.operations.length !== 0) throw Error("Plan inválido")
+                win.volumePlan = p
+                win.planStatus = "Plan de ejemplo validado."
+            } catch(e) { win.planStatus = "Respuesta de planificación inválida." }
+        }
+    }
     property var disks: []
     property string scanStatus: "Sin consultar"
     Process {
@@ -97,6 +121,17 @@ FloatingWindow {
                 Label { Layout.fillWidth: true; text: "El tamaño del disco no indica cuánto puede reducirse una partición. No se ofrecen operaciones de escritura."; color: "#f5cc82"; wrapMode: Text.WordWrap }
             }
             ColumnLayout {
+                Label { text: "¿Cómo quieres instalar?"; color: "white"; font.pixelSize: 26; font.bold: true }
+                Label { Layout.fillWidth: true; text: "Elige un escenario de práctica. Ninguna opción modifica los discos detectados."; color: "#d5cfe0"; wrapMode: Text.WordWrap }
+                ButtonGroup { id: modes }
+                RadioButton { text: "Junto a Windows (conservar sistema existente)"; ButtonGroup.group: modes; checked: win.installMode === "alongside"; onClicked: win.installMode = "alongside" }
+                RadioButton { text: "Disco vacío (sin archivos existentes)"; ButtonGroup.group: modes; checked: win.installMode === "empty"; onClicked: win.installMode = "empty" }
+                RadioButton { text: "Avanzado (vista de volúmenes)"; ButtonGroup.group: modes; checked: win.installMode === "advanced"; onClicked: win.installMode = "advanced" }
+                Label { text: "Modo de arranque del ejemplo"; color: "white" }
+                ComboBox { model: ["UEFI", "BIOS Legacy"]; currentIndex: win.firmware === "uefi" ? 0 : 1; onActivated: win.firmware = currentIndex === 0 ? "uefi" : "bios" }
+                Item { Layout.fillHeight: true }
+            }
+            ColumnLayout {
                 spacing: 14
                 Label { text: "¿Cuánto espacio quieres para Lucasta OS?"; color: "white"; font.pixelSize: 23; font.bold: true }
                 Label { Layout.fillWidth: true; text: "Arrastra el control o escribe un número. Ambas opciones se actualizan juntas."; color: "#d5cfe0"; wrapMode: Text.WordWrap }
@@ -145,14 +180,24 @@ FloatingWindow {
                 Label { text: "Lucasta OS: " + win.allocated + " GB"; color: "white"; font.pixelSize: 20 }
                 Label { text: "Espacio restante: " + (win.available - win.allocated) + " GB"; color: "#d5cfe0"; font.pixelSize: 20 }
                 Label { Layout.fillWidth: true; text: "No se formateará ni reducirá ninguna partición. Esta pantalla solo muestra un plan ficticio."; color: "#f5cc82"; wrapMode: Text.WordWrap }
-                CheckBox { text: "Entiendo que esto es una simulación"; checked: win.reviewed; onToggled: win.reviewed = checked }
+                Label { text: win.planStatus; color: "#c5a4ff" }
+                Repeater {
+                    model: win.volumePlan ? win.volumePlan.volumes : []
+                    delegate: Label {
+                        required property var modelData
+                        text: modelData.name + " · " + (modelData.bytes >= 1000000000 ? (modelData.bytes / 1000000000).toFixed(3) + " GB" : (modelData.bytes / 1000000).toFixed(0) + " MB")
+                        color: "#d5cfe0"
+                    }
+                }
+                Button { text: "Revalidar plan"; enabled: !planner.running; onClicked: win.requestPlan() }
+                CheckBox { text: "Entiendo que esto es una simulación"; enabled: win.volumePlan !== null && !planner.running; checked: win.reviewed; onToggled: win.reviewed = checked }
                 Item { Layout.fillHeight: true }
             }
         }
         RowLayout {
-            Button { text: "Atrás"; enabled: win.step > 0; onClicked: win.step-- }
+            Button { text: "Atrás"; enabled: win.step > 0 && !planner.running; onClicked: win.step-- }
             Item { Layout.fillWidth: true }
-            Button { text: win.step === 3 ? "Finalizar simulación" : "Continuar"; enabled: win.step < 3 || win.reviewed; onClicked: { if (win.step < 3) win.step++; else done.open() } }
+            Button { text: win.step === 4 ? "Finalizar simulación" : "Continuar"; enabled: !planner.running && (win.step < 4 || (win.reviewed && win.volumePlan !== null)); onClicked: { if (win.step < 4) { win.step++; if (win.step === 4) win.requestPlan() } else done.open() } }
         }
     }
     Dialog {
