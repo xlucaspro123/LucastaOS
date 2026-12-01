@@ -10,4 +10,4 @@ fi
 if [[ ! -e "$config/quickshell/MacShell" && ! -L "$config/quickshell/MacShell" ]]; then
   cp -a --no-clobber /usr/share/lucasta/quickshell/MacShell "$config/quickshell/"
 fi
-exec Hyprland
+exec start-hyprland
