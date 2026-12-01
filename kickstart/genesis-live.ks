@@ -35,6 +35,7 @@ dolphin
 qt6-qtwayland
 qt6-qtdeclarative
 qt6-qtshadertools
+qt6-qtmultimedia
 qt6-qtsvg
 fontconfig
 dejavu-sans-fonts
