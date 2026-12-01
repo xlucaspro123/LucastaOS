@@ -1,6 +1,6 @@
 Name:           lucasta-desktop
 Version:        0.0.1
-Release:        0.7%{?dist}
+Release:        0.8%{?dist}
 Summary:        Experimental Lucasta OS desktop integration
 License:        MIT
 URL:            https://github.com/xlucaspro123/LucastaOS
@@ -16,6 +16,16 @@ Requires:       qt6-qtshadertools
 Requires:       fontconfig
 Requires:       qt6-qtdeclarative
 Requires:       qt6-qtmultimedia
+Requires:       qt6-qtwayland
+Requires:       qt6-qtsvg
+Requires:       xdg-utils
+Requires:       upower
+Requires:       pipewire-utils
+Requires:       wireplumber
+Recommends:     wl-clipboard
+Recommends:     libnotify
+Recommends:     grim
+Recommends:     slurp
 
 %description
 Experimental desktop session integrating original MacShell on Fedora.
@@ -39,6 +49,8 @@ cp -a usr %{buildroot}/
 /usr/libexec/lucasta
 
 %changelog
+* Tue Dec 01 2026 Lucasta OS contributors - 0.0.1-0.8
+- Declare upstream MacShell runtime dependencies in RPM metadata.
 * Tue Dec 01 2026 Lucasta OS contributors - 0.0.1-0.7
 - Include non-destructive installer simulation.
 * Mon Nov 30 2026 Lucasta OS contributors - 0.0.1-0.6
