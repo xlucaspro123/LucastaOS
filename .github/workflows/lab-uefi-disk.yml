@@ -1,0 +1,45 @@
+name: Genesis UEFI disk boot lab
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/build-lab-uefi-disk.sh','.github/workflows/lab-uefi-disk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y fdisk dosfstools e2fsprogs grub-efi-amd64-bin grub-common mtools ovmf qemu-system-x86
+      - name: Build experimental guest
+        run: |
+          docker build -f build/runtime.Containerfile -t genesis-runtime .
+          docker build -f build/qemu-runtime.Containerfile -t genesis-qemu .
+      - name: Assemble disposable disk
+        run: |
+          set -euo pipefail
+          root=$(mktemp -d)
+          cid=$(docker create genesis-qemu)
+          trap 'docker rm "$cid" >/dev/null; sudo rm -rf "$root"' EXIT
+          docker export "$cid" | sudo tar -xf - -C "$root"
+          sudo bash scripts/build-lab-uefi-disk.sh "$root" "$RUNNER_TEMP/genesis-lab"
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/genesis-lab"
+      - name: Boot UEFI from disk only
+        run: |
+          set -euo pipefail
+          mkdir -p build/uefi-lab
+          cp "$RUNNER_TEMP/genesis-lab/partition-table.json" build/uefi-lab/
+          cp /usr/share/OVMF/OVMF_VARS_4M.fd "$RUNNER_TEMP/genesis-vars.fd"
+          timeout 720 qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 4096 -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive "if=pflash,format=raw,file=$RUNNER_TEMP/genesis-vars.fd" -drive "file=$RUNNER_TEMP/genesis-lab/genesis-lab.raw,format=raw,if=virtio" -vga none -device virtio-vga -display none -serial stdio -monitor none -nic none -no-reboot 2>&1 | tee build/uefi-lab/serial.log
+          grep -q GENESIS_MACSHELL_LAYERS_READY build/uefi-lab/serial.log
+          grep -q GENESIS_GUEST_EXIT=0 build/uefi-lab/serial.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: genesis-uefi-disk-report
+          path: build/uefi-lab/
+          retention-days: 3
