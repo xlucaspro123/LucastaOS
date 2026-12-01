@@ -106,5 +106,8 @@ assert any("macdock" in name.lower() for name in names), "MacDock not visible"
 assert any("macbar" in name.lower() for name in names), "MacBar not visible"
 PY
   echo GENESIS_MACSHELL_LAYERS_READY
+  for shader in macbar/liquidglass.frag.qsb macdock/liquidglass.frag.qsb macdock/dockglass.frag.qsb; do
+    if test -s "$HOME/.config/$shader"; then echo "GENESIS_SHADER_PRESENT $shader"; else echo "GENESIS_SHADER_MISSING $shader"; fi
+  done
 fi
 # First Setup and MacShell are separate readiness gates.
