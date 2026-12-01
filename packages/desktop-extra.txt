@@ -1,4 +1,6 @@
 # Candidate supplemental packages (not yet resolved)
+hyprland-guiutils
+xdg-desktop-portal-gtk
 kitty
 dolphin
 xdg-utils
