@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Instalador de Lucasta OS (simulación)
+Comment=Practica la distribución de espacio sin modificar discos
+Exec=qs -p /usr/share/lucasta/quickshell/Installer/shell.qml
+Icon=drive-harddisk
+Terminal=false
+Categories=System;
