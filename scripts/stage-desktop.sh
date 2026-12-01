@@ -17,4 +17,5 @@ install -Dm755 "$root/setup/settings-state.py" "$dest/usr/libexec/lucasta/settin
 install -Dm644 "$root/installer/shell.qml" "$dest/usr/share/lucasta/quickshell/Installer/shell.qml"
 install -Dm644 "$root/configs/session/lucasta-installer.desktop" "$dest/usr/share/applications/lucasta-installer.desktop"
 install -Dm755 "$root/installer/storage-inventory.py" "$dest/usr/libexec/lucasta/storage-inventory.py"
+install -Dm755 "$root/installer/storage-plan.py" "$dest/usr/libexec/lucasta/storage-plan.py"
 echo "Experimental desktop tree staged; not installed."
