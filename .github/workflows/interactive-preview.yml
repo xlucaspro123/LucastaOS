@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['build/interactive-live.Containerfile','scripts/interactive-live-probe.sh','scripts/build-desktop-preview-iso.sh','.github/workflows/interactive-preview.yml']
+    paths: ['build/runtime.Containerfile','packages/lucasta-desktop.spec','build/interactive-live.Containerfile','scripts/interactive-live-probe.sh','scripts/build-desktop-preview-iso.sh','.github/workflows/interactive-preview.yml']
 permissions:
   contents: read
 jobs:
