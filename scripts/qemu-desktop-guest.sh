@@ -42,7 +42,7 @@ cat "$out/config-errors.txt"
 socket=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'wayland-*' -printf '%f\n' | head -n1)
 test -n "$socket"
 export WAYLAND_DISPLAY="$socket"
-dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE || true
+dbus-update-activation-environment XDG_RUNTIME_DIR WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XDG_SESSION_TYPE || true
 # Save the first frame before potentially slow IPC queries.
 for i in $(seq 1 3); do
   if timeout 20s grim "$out/initial-frame.png" && test -s "$out/initial-frame.png"; then break; fi
@@ -58,4 +58,9 @@ for query in clients layers; do
   cat "$out/$query.json"
 done
 echo GENESIS_DESKTOP_FRAME_CAPTURED
+# Transfer evidence through the serial log as a fallback if disk extraction fails.
+echo GENESIS_FRAME_BASE64_BEGIN
+base64 -w 76 "$out/initial-frame.png"
+echo GENESIS_FRAME_BASE64_END
+sync
 # First Setup and MacShell are separate readiness gates.
