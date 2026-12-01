@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths: ['build/runtime.Containerfile','packages/lucasta-desktop.spec','scripts/build-lab-uefi-disk.sh','.github/workflows/lab-uefi-disk.yml']
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
