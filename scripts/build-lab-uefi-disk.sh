@@ -34,7 +34,10 @@ grub-mkstandalone -O x86_64-efi -o "$work/efi/EFI/BOOT/BOOTX64.EFI" "boot/grub/g
 mmd -i "$work/efi.img" ::/EFI ::/EFI/BOOT
 mcopy -i "$work/efi.img" "$work/efi/EFI/BOOT/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
 # Copy only into the newly created image, at validated sector offsets.
-dd if="$work/efi.img" of="$disk" bs=512 seek="$efi_start" conv=notrunc,sparse status=none
-dd if="$work/root.img" of="$disk" bs=512 seek="$root_start" conv=notrunc,sparse status=none
+dd if="$work/efi.img" of="$disk" bs=1M oflag=seek_bytes seek="$((efi_start*512))" conv=notrunc,sparse status=none
+dd if="$work/root.img" of="$disk" bs=1M oflag=seek_bytes seek="$((root_start*512))" conv=notrunc,sparse status=none
 sfdisk --verify "$disk"
+test "$(blkid -p -O "$((efi_start*512))" -S "$((efi_sectors*512))" -s TYPE -o value "$disk")" = vfat
+test "$(blkid -p -O "$((root_start*512))" -S "$((root_sectors*512))" -s TYPE -o value "$disk")" = ext4
+test "$(blkid -p -O "$((root_start*512))" -S "$((root_sectors*512))" -s UUID -o value "$disk")" = "$uuid"
 echo GENESIS_LAB_DISK_ASSEMBLED
