@@ -31,6 +31,11 @@ mount -t devtmpfs devtmpfs /dev
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t tmpfs tmpfs /run
+# Prepare API mountpoints after devtmpfs hides the original /dev directory.
+mkdir -p /dev/shm /dev/pts /sys/fs/cgroup
+mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /dev/shm || exec sh
+mount -t devpts -o mode=0620,gid=5 devpts /dev/pts || exec sh
+mount -t cgroup2 -o nosuid,nodev,noexec cgroup2 /sys/fs/cgroup || exec sh
 for m in ahci ata_piix sr_mod isofs squashfs overlay virtio_pci virtio_scsi; do modprobe "$m" || true; done
 mkdir -p /run/optical /run/lower /run/upper /run/work
 i=0
@@ -38,6 +43,7 @@ while [ ! -b /dev/sr0 ] && [ "$i" -lt 30 ]; do sleep 1; i=$((i+1)); done
 mount -t iso9660 -o ro /dev/sr0 /run/optical || exec sh
 mount -t squashfs -o ro,loop /run/optical/rootfs.squashfs /run/lower || exec sh
 mount -t overlay overlay -o lowerdir=/run/lower,upperdir=/run/upper,workdir=/run/work /newroot || exec sh
+echo GENESIS_API_FILESYSTEMS_READY
 echo GENESIS_OPTICAL_ROOT_READY
 mkdir -p /newroot/run /newroot/dev /newroot/proc /newroot/sys
 for x in dev proc sys run; do mount --move /$x /newroot/$x || exec sh; done
