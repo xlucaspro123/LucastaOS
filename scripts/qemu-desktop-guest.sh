@@ -32,7 +32,7 @@ cleanup(){
   trap - EXIT
   find "$XDG_RUNTIME_DIR/hypr" -name hyprland.log -type f -exec cp {} "$out/hyprland.log" \; 2>/dev/null || true
   cp -a "$HOME/.local/state/lucasta/." "$out/" 2>/dev/null || true
-  for log in session.log first-setup.log macshell.log pipewire.log wireplumber.log pipewire-pulse.log; do
+  for log in installer.log session.log first-setup.log macshell.log pipewire.log wireplumber.log pipewire-pulse.log; do
     if [[ -f "$out/$log" ]]; then echo "=== $log ==="; tail -n 100 "$out/$log"; fi
   done
   kill "$pid" 2>/dev/null || true
@@ -85,7 +85,7 @@ if grep -qw genesis.test=installer /proc/cmdline; then
   installer_ready=0
   for i in $(seq 1 90); do
     kill -0 "$installer_pid" || { cat "$out/installer.log"; exit 1; }
-    if grep -q GENESIS_INSTALLER_PLAN_READY "$out/installer.log" && timeout 8s hyprctl -j clients > "$out/installer-clients.json" && python3 -c 'import json,sys; assert any("Instalar Lucasta OS" in c.get("title","") and c.get("mapped",False) for c in json.load(open(sys.argv[1])))' "$out/installer-clients.json"; then
+    if timeout 8s hyprctl -j clients > "$out/installer-clients.json" && grep -q GENESIS_INSTALLER_PLAN_READY "$out/installer.log" && python3 -c 'import json,sys; assert any("Instalar Lucasta OS" in c.get("title","") and c.get("mapped",False) for c in json.load(open(sys.argv[1])))' "$out/installer-clients.json"; then
       installer_ready=1
       break
     fi
