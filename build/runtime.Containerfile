@@ -3,6 +3,7 @@ COPY scripts /src/scripts
 COPY packages /src/packages
 COPY configs /src/configs
 COPY setup /src/setup
+COPY installer /src/installer
 WORKDIR /src
 RUN dnf -y install git rpm-build rpm-sign tar gzip findutils gnupg2 curl rpm python3 dbus-daemon grim weston mesa-dri-drivers mesa-libEGL mesa-libgbm qt6-qtwayland qt6-qtshadertools qt6-qtmultimedia pipewire pipewire-pulseaudio wireplumber xdg-desktop-portal-gtk kitty shadow-utils && mkdir /tmp/candidates && bash scripts/audit-candidate-rpms.sh /tmp/candidates && bash scripts/verify-runtime-inputs.sh /tmp/candidates/rpms /tmp/candidates/candidate-key.gpg
 # Experimental only: candidate key consistency verified, not release trust approval.
