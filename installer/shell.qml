@@ -142,20 +142,50 @@ FloatingWindow {
             ColumnLayout {
                 spacing: 14
                 Label { text: "¿Cuánto espacio quieres para Lucasta OS?"; color: "white"; font.pixelSize: 23; font.bold: true }
-                Label { Layout.fillWidth: true; text: "Arrastra el control o escribe un número. Ambas opciones se actualizan juntas."; color: "#d5cfe0"; wrapMode: Text.WordWrap }
+                Label { Layout.fillWidth: true; text: "Arrastra la división de la barra, utiliza el deslizador o escribe los GB. Los tres controles se sincronizan."; color: "#d5cfe0"; wrapMode: Text.WordWrap }
                 Rectangle {
+                    id: allocationBar
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 62
+                    Layout.preferredHeight: 86
                     radius: 14
                     clip: true
                     color: "#454050"
-                    Rectangle { width: parent.width * win.allocated / win.available; height: parent.height; color: "#8752d6"; radius: 10 }
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        Label { Layout.fillWidth: true; text: "Lucasta OS: " + win.allocated + " GB"; color: "white"; font.bold: true }
-                        Label { text: (win.available - win.allocated) + " GB restantes"; color: "white" }
+                    Rectangle {
+                        width: parent.width * win.allocated / win.available
+                        height: parent.height
+                        color: "#8752d6"
                     }
+                    Rectangle {
+                        id: dividerHandle
+                        x: allocationBar.width * win.allocated / win.available - width / 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 28
+                        height: 58
+                        radius: 10
+                        color: dividerMouse.pressed ? "#e2ccff" : "#c5a4ff"
+                        border.color: "#f0e3ff"
+                        Label { anchors.centerIn: parent; text: "⋮"; font.pixelSize: 26; color: "#332247" }
+                        MouseArea {
+                            id: dividerMouse
+                            anchors.fill: parent
+                            anchors.margins: -8
+                            cursorShape: Qt.SizeHorCursor
+                            preventStealing: true
+                            property real pointerOffset: 0
+                            onPressed: (mouse) => {
+                                pointerOffset = mapToItem(allocationBar, mouse.x, mouse.y).x - allocationBar.width * win.allocated / win.available
+                            }
+                            onPositionChanged: (mouse) => {
+                                if (pressed && allocationBar.width > 0)
+                                    win.setSize((mapToItem(allocationBar, mouse.x, mouse.y).x - pointerOffset) / allocationBar.width * win.available)
+                            }
+                        }
+                    }
+                }
+                RowLayout {
+                    Label { text: "● Lucasta OS · " + win.allocated + " GB"; color: "#c5a4ff"; font.bold: true }
+                    Item { Layout.fillWidth: true }
+                    Label { text: "● Restante · " + (win.available - win.allocated) + " GB"; color: "#d5cfe0" }
                 }
                 Slider {
                     Layout.fillWidth: true
