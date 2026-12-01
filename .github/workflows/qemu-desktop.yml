@@ -1,8 +1,8 @@
 name: Genesis native QEMU desktop
 on:
   push:
-    branches: ['genesis/**']
-    paths: ['build/qemu-runtime.Containerfile','build/runtime.Containerfile','scripts/qemu-desktop-guest.sh','scripts/start-*','.github/workflows/qemu-desktop.yml']
+    branches: [main, 'genesis/**']
+    paths: ['installer/**','scripts/stage-desktop.sh','build/qemu-runtime.Containerfile','build/runtime.Containerfile','scripts/qemu-desktop-guest.sh','scripts/start-*','.github/workflows/qemu-desktop.yml']
   pull_request:
     branches: [main]
     paths: ['build/qemu-runtime.Containerfile','build/runtime.Containerfile','scripts/qemu-desktop-guest.sh','.github/workflows/qemu-desktop.yml']
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [onboarding, macshell]
+        mode: [onboarding, macshell, installer]
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -48,7 +48,7 @@ jobs:
           timeout 600 qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 4096 -kernel build/qemu-results/vmlinuz -initrd build/qemu-results/initramfs.img -append 'root=/dev/vda rw console=ttyS0 systemd.unit=genesis-guest.target genesis.test=${{ matrix.mode }}' -drive "file=$RUNNER_TEMP/genesis-guest.ext4,format=raw,if=virtio" -vga none -device virtio-vga -display none -serial stdio -monitor none -nic none -no-reboot 2>&1 | tee build/qemu-results/serial.log
           rc=${PIPESTATUS[0]}
           set -e
-          for f in initial-frame.png session.log guest-session.log config-errors.txt monitors.json clients.json layers.json first-setup.log macshell.log; do
+          for f in initial-frame.png session.log guest-session.log config-errors.txt monitors.json clients.json layers.json first-setup.log macshell.log installer.log installer-clients.json; do
             debugfs -R "dump /home/genesis/results/$f build/qemu-results/$f" "$RUNNER_TEMP/genesis-guest.ext4" || true
           done
           if ! test -s build/qemu-results/initial-frame.png; then
@@ -60,6 +60,7 @@ jobs:
           grep -q GENESIS_GUEST_EXIT=0 build/qemu-results/serial.log
           test -s build/qemu-results/initial-frame.png
           if [[ "${{ matrix.mode }}" == macshell ]]; then grep -q GENESIS_MACSHELL_LAYERS_READY build/qemu-results/serial.log; fi
+          if [[ "${{ matrix.mode }}" == installer ]]; then grep -q GENESIS_INSTALLER_WINDOW_READY build/qemu-results/serial.log; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
