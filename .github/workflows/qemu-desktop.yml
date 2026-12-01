@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
     paths: ['build/qemu-runtime.Containerfile','build/runtime.Containerfile','scripts/qemu-desktop-guest.sh','.github/workflows/qemu-desktop.yml']
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
