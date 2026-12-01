@@ -16,4 +16,5 @@ install -Dm644 "$root/setup/Settings.qml" "$dest/usr/share/lucasta/quickshell/Fi
 install -Dm755 "$root/setup/settings-state.py" "$dest/usr/libexec/lucasta/settings-state.py"
 install -Dm644 "$root/installer/shell.qml" "$dest/usr/share/lucasta/quickshell/Installer/shell.qml"
 install -Dm644 "$root/configs/session/lucasta-installer.desktop" "$dest/usr/share/applications/lucasta-installer.desktop"
+install -Dm755 "$root/installer/storage-inventory.py" "$dest/usr/libexec/lucasta/storage-inventory.py"
 echo "Experimental desktop tree staged; not installed."
