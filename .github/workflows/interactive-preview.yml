@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths: ['build/runtime.Containerfile','packages/lucasta-desktop.spec','build/interactive-live.Containerfile','scripts/interactive-live-probe.sh','scripts/build-desktop-preview-iso.sh','.github/workflows/interactive-preview.yml']
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
