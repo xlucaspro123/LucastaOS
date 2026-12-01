@@ -43,8 +43,13 @@ FloatingWindow {
         }
     }
     // Dedicated smoke mode is restricted to the disposable CI guest by its launcher.
-    Component.onCompleted: {
-        if (Quickshell.env("GENESIS_INSTALLER_SMOKE") === "1") {
+    Timer {
+        interval: 1500
+        running: Quickshell.env("GENESIS_INSTALLER_SMOKE") === "1"
+        repeat: false
+        onTriggered: {
+            console.log("GENESIS_INSTALLER_SMOKE_STARTED")
+            win.setSize(120)
             win.step = 4
             win.requestPlan()
         }
