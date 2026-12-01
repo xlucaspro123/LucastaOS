@@ -27,6 +27,8 @@ jobs:
           python3 -c 'import blivet, pykickstart; print("Storage and Kickstart imports OK")'
           ksvalidator kickstart/genesis-live.ks
           python3 -m unittest discover -s tests -p 'test_storage*.py'
+          python3 tests/test_lab_install_contract.py
+          printf '%s\n' '{"mode":"simulation","target":"disposable-virtual-disk","capacityGB":64,"firmware":"uefi"}' | python3 installer/lab-install-contract.py > build/anaconda-readiness/lab-plan.json
           echo GENESIS_ANACONDA_COMPONENTS_READY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
