@@ -4,7 +4,7 @@
 set -euo pipefail
 [[ $# == 2 || $# == 3 ]] || { echo "Usage: $0 EXPORTED_GUEST_ROOT NEW_OUTPUT_DIR" >&2; exit 2; }
 mode=${3:-diagnostic}
-[[ "$mode" == diagnostic || "$mode" == interactive ]]
+[[ "$mode" == diagnostic || "$mode" == interactive || "$mode" == interactive-test ]]
 root=$(realpath "$1")
 out=$(realpath -m "$2")
 [[ "$root" != / && ! -e "$out" && ! -L "$out" ]]
@@ -57,11 +57,15 @@ menuentry "Lucasta OS Genesis - experimental optical diagnostic" {
 }
 GRUB
 name=genesis-desktop-preview.iso
-if [[ "$mode" == interactive ]]; then
+if [[ "$mode" == interactive || "$mode" == interactive-test ]]; then
   test -f "$root/etc/sddm.conf.d/90-genesis-live.conf"
   test ! -e "$root/etc/systemd/system/genesis-guest.service"
   sed -i 's/experimental optical diagnostic/interactive experimental preview/; s/ genesis.test=macshell//' "$work/tree/boot/grub/grub.cfg"
   name=genesis-interactive-preview.iso
+  if [[ "$mode" == interactive-test ]]; then
+    sed -i 's/rdinit=\/init$/rdinit=\/init genesis.interactive_test=1/' "$work/tree/boot/grub/grub.cfg"
+    name=genesis-interactive-test.iso
+  fi
 fi
 grub-mkrescue -o "$out/$name" "$work/tree"
 (cd "$out" && sha256sum "$name" > SHA256SUMS)
