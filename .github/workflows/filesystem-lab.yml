@@ -1,0 +1,30 @@
+name: Genesis filesystem lab
+on:
+  push:
+    branches: [main]
+    paths: ['tests/lab-filesystems.py','.github/workflows/filesystem-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  filesystems:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y dosfstools e2fsprogs btrfs-progs util-linux
+      - name: Test temporary filesystem images
+        run: |
+          set -euo pipefail
+          test "$(id -u)" -ne 0
+          mkdir -p build/filesystem-lab
+          python3 tests/lab-filesystems.py | tee build/filesystem-lab/report.txt
+          grep -Fxq GENESIS_FILESYSTEM_LAB_OK build/filesystem-lab/report.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: genesis-filesystem-lab
+          path: build/filesystem-lab/
+          retention-days: 3
