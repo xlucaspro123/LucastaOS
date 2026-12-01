@@ -3,7 +3,11 @@ on:
   workflow_dispatch:
   push:
     branches: ['genesis/**']
-    paths: ['scripts/build-desktop-preview-iso.sh','.github/workflows/desktop-preview-iso.yml']
+    paths:
+      - 'scripts/build-desktop-preview-iso.sh'
+      - '.github/workflows/desktop-preview-iso.yml'
+      - 'build/qemu-runtime.Containerfile'
+      - 'build/runtime.Containerfile'
 permissions:
   contents: read
 jobs:
