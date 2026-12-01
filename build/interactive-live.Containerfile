@@ -7,8 +7,10 @@ RUN rm -f /etc/systemd/system/multi-user.target.wants/genesis-guest.service /etc
 RUN install -d -m 0755 /etc/sddm.conf.d && printf '%s\n' '[Autologin]' 'User=genesis' 'Session=lucasta.desktop' 'Relogin=false' > /etc/sddm.conf.d/90-genesis-live.conf && test -f /usr/share/wayland-sessions/lucasta.desktop && passwd -l genesis && rm -rf /home/genesis/.config/lucasta
 # Keep networking disabled by default in this unreviewed prototype.
 RUN systemctl disable NetworkManager.service || true
+# Remove inherited OCI markers: logind and getty must see a VM, not Docker.
+RUN rm -f /.dockerenv /run/.containerenv && truncate -s 0 /etc/machine-id && install -d /etc/modules-load.d && printf 'virtio_gpu\n' > /etc/modules-load.d/genesis-gpu.conf
 # Probe is inert unless the test VM explicitly requests it on its kernel command line.
 COPY scripts/interactive-live-probe.sh /usr/local/bin/genesis-interactive-probe
-RUN chmod 0755 /usr/local/bin/genesis-interactive-probe && printf '%s\n' '[Unit]' 'Description=Genesis interactive session smoke probe' 'After=sddm.service' 'ConditionKernelCommandLine=genesis.interactive_test=1' '[Service]' 'Type=oneshot' 'ExecStart=/usr/local/bin/genesis-interactive-probe' 'TimeoutStartSec=420' 'StandardOutput=journal+console' 'StandardError=journal+console' '[Install]' 'WantedBy=graphical.target' > /etc/systemd/system/genesis-interactive-probe.service && systemctl enable genesis-interactive-probe.service
+RUN chmod 0755 /usr/local/bin/genesis-interactive-probe && printf '%s\n' '[Unit]' 'Description=Genesis interactive session smoke probe' 'After=sddm.service' 'ConditionKernelCommandLine=genesis.interactive_test=1' '[Service]' 'Type=oneshot' 'ExecStart=/usr/local/bin/genesis-interactive-probe' 'TimeoutStartSec=420' 'StandardOutput=journal+console' 'StandardError=journal+console' '[Install]' 'WantedBy=multi-user.target' > /etc/systemd/system/genesis-interactive-probe.service && systemctl enable genesis-interactive-probe.service
 COPY scripts/macshell-fedora-check.sh /usr/local/bin/genesis-macshell-check
 RUN bash /usr/local/bin/genesis-macshell-check
