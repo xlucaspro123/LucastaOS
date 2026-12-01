@@ -1,0 +1,3 @@
+# Genesis kernel boot probe
+
+Cloud firmware probe run 46485897323 passed. Next test downloads a Fedora 45 kernel through Fedora DNF in an ephemeral container, then boots it directly with QEMU TCG and a tiny static BusyBox initramfs. The diagnostic init emits a marker and powers off. No guest disk or network is attached. This test does not exercise UEFI (direct kernel loading), systemd, Hyprland, MacShell or a live ISO. It is not a distribution image. Official Fedora package signature checks remain enabled. The separate upstream Kickstart preflight remains blocked by the retired repository. Pending CI confirmation.

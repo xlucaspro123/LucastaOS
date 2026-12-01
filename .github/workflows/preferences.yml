@@ -1,0 +1,22 @@
+name: Genesis preferences tests
+on:
+  push:
+    branches: ['genesis/**']
+    paths: ['setup/**', 'tests/test_preferences.py', '.github/workflows/preferences.yml']
+  pull_request:
+    branches: [main]
+    paths: ['setup/**', 'tests/test_preferences.py', '.github/workflows/preferences.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preferences:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y fontconfig fonts-dejavu-core
+      - run: python3 tests/test_preferences.py -v
+      - run: bash -n scripts/start-macshell && bash -n scripts/stage-desktop.sh

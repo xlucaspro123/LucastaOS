@@ -1,0 +1,39 @@
+name: Genesis foundation checks
+on:
+  push:
+    branches: [main, 'genesis/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate Bash syntax and foundation files
+        run: |
+          bash tests/check.sh
+          bash -n scripts/audit-fedora.sh
+  fedora-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: ['44', '45']
+    container:
+      image: fedora:${{ matrix.fedora }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Query official Fedora repositories
+        shell: bash
+        run: |
+          bash scripts/audit-fedora.sh | tee fedora-audit.txt
+          cat fedora-audit.txt >> "$GITHUB_STEP_SUMMARY"

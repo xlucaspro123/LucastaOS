@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Experimental optical boot of the already-tested Fedora desktop guest.
+# Run on an isolated CI runner only. No physical disk target, no installer.
+set -euo pipefail
+[[ $# == 2 ]] || { echo "Usage: $0 EXPORTED_GUEST_ROOT NEW_OUTPUT_DIR" >&2; exit 2; }
+root=$(realpath "$1")
+out=$(realpath -m "$2")
+[[ "$root" != / && ! -e "$out" && ! -L "$out" ]]
+test -s "$root/boot/genesis-vmlinuz"
+test -s "$root/boot/genesis-initramfs.img"
+mkdir -p "$out"
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+mkdir -p "$work/tree/boot/grub"
+cp "$root/boot/genesis-vmlinuz" "$work/tree/boot/vmlinuz"
+# A dedicated initramfs mounts only the optical device and a volatile overlay.
+# It intentionally never scans or mounts host hard disks.
+modules=$(find "$root/usr/lib/modules" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | head -n1)
+test -n "$modules"
+mkdir -p "$work/init/bin" "$work/init/lib/modules" "$work/init/dev" "$work/init/proc" "$work/init/sys" "$work/init/run" "$work/init/newroot"
+cp "$(command -v busybox)" "$work/init/bin/busybox"
+for x in sh mount mkdir sleep modprobe switch_root cat echo umount; do ln -s busybox "$work/init/bin/$x"; done
+# Copy the exact kernel module tree, including dependency indexes.
+cp -a "$root/usr/lib/modules/$modules" "$work/init/lib/modules/"
+cat > "$work/init/init" <<'INIT'
+#!/bin/sh
+export PATH=/bin
+mount -t devtmpfs devtmpfs /dev
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /run
+for m in ahci ata_piix sr_mod isofs squashfs overlay virtio_pci virtio_scsi; do modprobe "$m" || true; done
+mkdir -p /run/optical /run/lower /run/upper /run/work
+i=0
+while [ ! -b /dev/sr0 ] && [ "$i" -lt 30 ]; do sleep 1; i=$((i+1)); done
+mount -t iso9660 -o ro /dev/sr0 /run/optical || exec sh
+mount -t squashfs -o ro,loop /run/optical/rootfs.squashfs /run/lower || exec sh
+mount -t overlay overlay -o lowerdir=/run/lower,upperdir=/run/upper,workdir=/run/work /newroot || exec sh
+echo GENESIS_OPTICAL_ROOT_READY
+mkdir -p /newroot/run /newroot/dev /newroot/proc /newroot/sys
+for x in dev proc sys run; do mount --move /$x /newroot/$x || exec sh; done
+exec switch_root /newroot /usr/lib/systemd/systemd
+INIT
+chmod 0755 "$work/init/init"
+# BusyBox loop mounting needs the loop driver available.
+sed -i 's/sr_mod isofs/sr_mod loop isofs/' "$work/init/init"
+(cd "$work/init" && find . -print0 | cpio --null -o -H newc | gzip -1) > "$work/tree/boot/initramfs.gz"
+mksquashfs "$root" "$work/tree/rootfs.squashfs" -noappend -comp zstd -processors 2 -e boot/genesis-initramfs.img tmp/candidates tmp/macshell tmp/local-rpm src
+cat > "$work/tree/boot/grub/grub.cfg" <<'GRUB'
+set timeout=0
+set default=0
+menuentry "Lucasta OS Genesis - experimental optical diagnostic" {
+  linux /boot/vmlinuz console=ttyS0 rdinit=/init genesis.test=macshell
+  initrd /boot/initramfs.gz
+}
+GRUB
+grub-mkrescue -o "$out/genesis-desktop-preview.iso" "$work/tree"
+(cd "$out" && sha256sum genesis-desktop-preview.iso > SHA256SUMS)
+echo GENESIS_PREVIEW_ISO_CREATED

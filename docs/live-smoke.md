@@ -1,0 +1,3 @@
+# Independent live tooling smoke test
+
+Forge preflight run 46477508853 failed because f45 was absent. The available Forge main commit 1fde2f3ee74a256dffb15b0719c8cce85c5e5658 is pinned for reference only. The separate live-tools workflow validates a small locally authored Kickstart and records official Fedora tooling availability independently of the remote Git repository. This recipe has no storage directives and is not a complete bootable image. Neither workflow runs an installer or generates an ISO. The next build must use a release-matched live base, confirmed image tooling, and an isolated builder; graphical and supply-chain review remain outstanding.

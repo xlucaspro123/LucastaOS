@@ -1,0 +1,60 @@
+name: Genesis optical desktop preview
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['genesis/**']
+    paths:
+      - 'scripts/build-desktop-preview-iso.sh'
+      - '.github/workflows/desktop-preview-iso.yml'
+      - 'build/qemu-runtime.Containerfile'
+      - 'build/runtime.Containerfile'
+permissions:
+  contents: read
+jobs:
+  optical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install optical image tools
+        run: sudo apt-get update && sudo apt-get install -y busybox-static cpio squashfs-tools grub-pc-bin grub-efi-amd64-bin xorriso mtools qemu-system-x86
+      - name: Build isolated experimental Fedora guest
+        run: |
+          docker build -f build/runtime.Containerfile -t genesis-runtime .
+          docker build -f build/qemu-runtime.Containerfile -t genesis-qemu .
+      - name: Assemble optical preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=$(mktemp -d)
+          cid=$(docker create genesis-qemu)
+          trap 'docker rm "$cid" >/dev/null; sudo rm -rf "$root"' EXIT
+          docker export "$cid" | sudo tar -xf - -C "$root"
+          sudo bash scripts/build-desktop-preview-iso.sh "$root" "$PWD/build/optical-preview"
+          sudo chown -R "$(id -u):$(id -g)" build/optical-preview
+          (cd build/optical-preview && sha256sum -c SHA256SUMS)
+      - name: Boot optical image with no hard drive or networking
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 720 qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 6144 -cdrom build/optical-preview/genesis-desktop-preview.iso -boot d -vga none -device virtio-vga -display none -serial stdio -monitor none -nic none -no-reboot 2>&1 | tee build/optical-preview/serial.log
+          grep -q GENESIS_OPTICAL_ROOT_READY build/optical-preview/serial.log
+          grep -q GENESIS_MACSHELL_LAYERS_READY build/optical-preview/serial.log
+          grep -q GENESIS_GUEST_EXIT=0 build/optical-preview/serial.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success()
+        with:
+          name: genesis-optical-desktop-preview
+          path: build/optical-preview/
+          retention-days: 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: failure()
+        with:
+          name: genesis-optical-preview-diagnostics
+          path: build/optical-preview/serial.log
+          if-no-files-found: warn
+          retention-days: 3

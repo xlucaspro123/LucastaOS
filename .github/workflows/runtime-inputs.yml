@@ -1,0 +1,30 @@
+name: Genesis runtime input verification
+on:
+  push:
+    branches: ['genesis/**']
+    paths: ['.github/workflows/runtime-inputs.yml','scripts/verify-runtime-inputs.sh','scripts/desktop-runtime-probe.sh','scripts/start-macshell','packages/candidate-observed.sha256']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/runtime-inputs.yml','scripts/verify-runtime-inputs.sh','scripts/desktop-runtime-probe.sh','scripts/start-macshell','packages/candidate-observed.sha256']
+permissions:
+  contents: read
+jobs:
+  inputs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: fedora:45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: dnf -y install gnupg2 curl rpm
+      - name: Check launch scripts
+        run: |
+          bash -n scripts/start-session scripts/start-macshell scripts/desktop-runtime-probe.sh scripts/verify-runtime-inputs.sh
+          for f in scripts/start-session scripts/start-macshell scripts/desktop-runtime-probe.sh scripts/verify-runtime-inputs.sh; do bash -n "$f"; done
+      - name: Retrieve and verify exact candidates without installation
+        run: |
+          mkdir -p build/runtime-inputs
+          bash scripts/audit-candidate-rpms.sh build/runtime-inputs
+          bash scripts/verify-runtime-inputs.sh build/runtime-inputs/rpms build/runtime-inputs/candidate-key.gpg

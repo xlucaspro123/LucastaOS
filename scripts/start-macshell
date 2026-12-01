@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+: "${XDG_RUNTIME_DIR:?Missing session runtime directory}"
+: "${HYPRLAND_INSTANCE_SIGNATURE:?Not in a Hyprland session}"
+: "${WAYLAND_DISPLAY:?Missing Wayland display}"
+exec 9>"$XDG_RUNTIME_DIR/lucasta-macshell-$HYPRLAND_INSTANCE_SIGNATURE.lock"
+flock -n 9 || exit 0
+config="${XDG_CONFIG_HOME:-$HOME/.config}"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/lucasta"
+mkdir -p "$state"
+command -v qs >/dev/null
+# Portal processes activated by D-Bus need the actual compositor environment.
+export XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_TYPE=wayland
+if command -v dbus-update-activation-environment >/dev/null; then
+  dbus-update-activation-environment XDG_RUNTIME_DIR WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XDG_SESSION_TYPE || true
+fi
+marker="$config/lucasta/first-setup.json"
+if [[ ! -f "$marker" ]]; then
+  if ! qs -p /usr/share/lucasta/quickshell/FirstSetup/shell.qml >"$state/first-setup.log" 2>&1; then
+    echo "First Setup failed; see $state/first-setup.log" >&2
+  fi
+fi
+pending="$config/lucasta/pending-appearance.json"
+if [[ -f "$pending" ]]; then
+  if /usr/bin/python3 /usr/libexec/lucasta/apply-setup.py --pending; then
+    rm -f -- "$pending"
+  else
+    echo "Lucasta appearance update failed; keeping pending settings" >&2
+  fi
+fi
+echo "Starting MacShell; log: $state/macshell.log" >&2
+exec qs -c MacShell >>"$state/macshell.log" 2>&1

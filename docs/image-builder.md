@@ -1,0 +1,3 @@
+# Genesis image construction plan
+
+First produce a desktop filesystem overlay, then a Fedora live image. Gate ISO creation on review of candidate COPR signing keys and source packages, a successful installation transaction, and graphical smoke tests. Use a native Fedora image builder or an isolated VM with Lorax/live media tools; standard GitHub runners may lack sufficient disk space or privileged devices. No host disk writes, unattended partitioning or ISO publication before review. The initial ISO should be live-only until installer and recovery paths are validated. MacLock stays disabled by default until PAM tests pass. Windows Bridge remains optional and separate.

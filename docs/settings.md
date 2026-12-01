@@ -1,0 +1,3 @@
+# Lucasta Settings
+
+Independent appearance panel, launched from the application menu. Font import is local and optional; no proprietary fonts shipped. Changes are queued in pending-appearance.json and applied at the next Hyprland session before MacShell starts, avoiding concurrent writes to live MacShell configuration. System means use the upstream default rather than forcing a named family. Global GTK/Qt appearance and live reload are not implemented. The preference tests cover real font import, duplicate import, malformed input and preservation of unrelated settings. GUI and runtime validation remain pending.

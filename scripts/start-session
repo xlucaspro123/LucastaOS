@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+config="${XDG_CONFIG_HOME:-$HOME/.config}"
+mkdir -p "$config/hypr" "$config/quickshell"
+# Do not overwrite a user's existing files, including symbolic links.
+if [[ ! -e "$config/hypr/hyprland.lua" && ! -L "$config/hypr/hyprland.lua" && ! -e "$config/hypr/hyprland.conf" && ! -L "$config/hypr/hyprland.conf" ]]; then
+  cp --no-clobber /usr/share/lucasta/defaults/hyprland.lua "$config/hypr/hyprland.lua"
+fi
+if [[ ! -e "$config/quickshell/MacShell" && ! -L "$config/quickshell/MacShell" ]]; then
+  cp -a --no-clobber /usr/share/lucasta/quickshell/MacShell "$config/quickshell/"
+fi
+exec start-hyprland

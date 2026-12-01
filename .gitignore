@@ -1,0 +1,9 @@
+*.iso
+*.img
+*.qcow2
+*.log
+.env
+.env.*
+!.env.example
+/build/out/
+/build/cache/

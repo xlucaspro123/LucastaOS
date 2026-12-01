@@ -1,0 +1,32 @@
+name: Genesis Wayland runtime probe
+on:
+  push:
+    branches: ['genesis/**']
+    paths: ['.github/workflows/wayland-probe.yml','scripts/wayland-probe.sh','tests/graphics-probe.qml']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/wayland-probe.yml','scripts/wayland-probe.sh','tests/graphics-probe.qml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wayland:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: fedora:45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: dnf -y install weston wayland-utils python3-pyside6 qt6-qtwayland qt6-qtdeclarative dejavu-sans-fonts
+      - run: |
+          mkdir -p build/wayland-probe
+          bash scripts/wayland-probe.sh build/wayland-probe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: genesis-wayland-diagnostics
+          path: build/wayland-probe/
+          if-no-files-found: warn
+          retention-days: 3

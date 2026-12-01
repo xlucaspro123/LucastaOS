@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Lucasta OS (Experimental)
+Comment=Hyprland with original MacShell
+Exec=/usr/libexec/lucasta/start-session
+Type=Application
+DesktopNames=Hyprland

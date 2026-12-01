@@ -1,0 +1,45 @@
+name: Genesis experimental desktop runtime
+on:
+  push:
+    branches: ['genesis/**']
+    paths: ['build/runtime.Containerfile','scripts/desktop-runtime-probe.sh','scripts/start-*','.github/workflows/desktop-runtime.yml']
+  pull_request:
+    branches: [main]
+    paths: ['build/runtime.Containerfile','scripts/desktop-runtime-probe.sh','scripts/start-*','.github/workflows/desktop-runtime.yml']
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build disposable experimental environment
+        run: docker build -f build/runtime.Containerfile -t genesis-runtime .
+      - name: Execute desktop without network or elevated privileges
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/runtime-results
+          docker create --name genesis-runtime-test --network none --cap-drop ALL --security-opt no-new-privileges --memory 4g --pids-limit 512 genesis-runtime
+          trap 'docker rm -f genesis-runtime-test >/dev/null 2>&1 || true' EXIT
+          set +e
+          docker start -a genesis-runtime-test 2>&1 | tee build/runtime-results/container.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          docker cp genesis-runtime-test:/home/genesis/results/. build/runtime-results/
+          docker cp genesis-runtime-test:/home/genesis/.local/state/lucasta/. build/runtime-results/ || true
+          docker cp genesis-runtime-test:/tmp/runtime-package-manifest.txt build/runtime-results/ || true
+          echo "::group::Compositor diagnostics"
+          cat build/runtime-results/session.log || true
+          echo "::endgroup::"
+          exit "$rc"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: genesis-desktop-runtime-logs
+          path: build/runtime-results/
+          if-no-files-found: warn
+          retention-days: 3

@@ -1,0 +1,34 @@
+name: Genesis candidate RPM inspection
+on:
+  push:
+    branches: ['genesis/**']
+    paths: ['.github/workflows/candidate-rpm-audit.yml','scripts/audit-candidate-rpms.sh','packages/fedora45-candidate.txt']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/candidate-rpm-audit.yml','scripts/audit-candidate-rpms.sh','packages/fedora45-candidate.txt']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: fedora:45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: dnf -y install gnupg2 curl rpm
+      - run: |
+          mkdir -p build/candidate-audit
+          bash scripts/audit-candidate-rpms.sh build/candidate-audit
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: genesis-candidate-audit
+          path: |
+            build/candidate-audit/*.txt
+            build/candidate-audit/SHA256SUMS
+          if-no-files-found: warn
+          retention-days: 3

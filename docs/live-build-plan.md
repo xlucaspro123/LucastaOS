@@ -1,0 +1,3 @@
+# Live image build contract
+
+Target: x86_64 Fedora 45 live-only test image, with the packaged Lucasta session. Use a reviewed Fedora live kickstart as the base (including kernel, bootloader, live initramfs, user creation and graphical login), then add a reviewed, signed RPM repository and lucasta-desktop. Do not substitute the incomplete genesis-live.ks.in for a full live definition. Validate with ksflatten and ksvalidator, check disk space and isolation, use an ephemeral image builder, and boot-test the resulting image in UEFI and BIOS before publication. No unattended installation, partitioning, or host disk access. Do not enable the experimental MacLock by default. The image builder must fail closed if prerequisites or trust checks are absent.
