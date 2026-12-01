@@ -13,7 +13,7 @@ command -v qs >/dev/null
 # Portal processes activated by D-Bus need the actual compositor environment.
 export XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_TYPE=wayland
 if command -v dbus-update-activation-environment >/dev/null; then
-  dbus-update-activation-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XDG_SESSION_TYPE || true
+  dbus-update-activation-environment XDG_RUNTIME_DIR WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XDG_SESSION_TYPE || true
 fi
 marker="$config/lucasta/first-setup.json"
 if [[ ! -f "$marker" ]]; then
