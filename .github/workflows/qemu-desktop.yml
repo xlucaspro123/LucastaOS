@@ -11,6 +11,10 @@ permissions:
 jobs:
   desktop:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [onboarding, macshell]
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -41,7 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           set +e
-          timeout 600 qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 4096 -kernel build/qemu-results/vmlinuz -initrd build/qemu-results/initramfs.img -append 'root=/dev/vda rw console=ttyS0 systemd.unit=genesis-guest.target' -drive "file=$RUNNER_TEMP/genesis-guest.ext4,format=raw,if=virtio" -vga none -device virtio-vga -display none -serial stdio -monitor none -nic none -no-reboot 2>&1 | tee build/qemu-results/serial.log
+          timeout 600 qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 4096 -kernel build/qemu-results/vmlinuz -initrd build/qemu-results/initramfs.img -append 'root=/dev/vda rw console=ttyS0 systemd.unit=genesis-guest.target genesis.test=${{ matrix.mode }}' -drive "file=$RUNNER_TEMP/genesis-guest.ext4,format=raw,if=virtio" -vga none -device virtio-vga -display none -serial stdio -monitor none -nic none -no-reboot 2>&1 | tee build/qemu-results/serial.log
           rc=${PIPESTATUS[0]}
           set -e
           for f in initial-frame.png session.log guest-session.log config-errors.txt monitors.json clients.json layers.json first-setup.log macshell.log; do
@@ -55,9 +59,10 @@ jobs:
           grep -q GENESIS_DESKTOP_FRAME_CAPTURED build/qemu-results/serial.log
           grep -q GENESIS_GUEST_EXIT=0 build/qemu-results/serial.log
           test -s build/qemu-results/initial-frame.png
+          if [[ "${{ matrix.mode }}" == macshell ]]; then grep -q GENESIS_MACSHELL_LAYERS_READY build/qemu-results/serial.log; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: genesis-qemu-desktop-diagnostics
+          name: genesis-qemu-desktop-${{ matrix.mode }}
           path: build/qemu-results/
           retention-days: 3
