@@ -25,14 +25,17 @@ mkfs.ext4 -q -F -U "$uuid" -L GENESIS_ROOT -d "$root" "$work/root.img"
 mkdir -p "$work/efi/EFI/BOOT"
 cat > "$work/grub.cfg" <<EOF
 set timeout=0
-search --no-floppy --fs-uuid --set=root $uuid
-linux /boot/genesis-vmlinuz root=UUID=$uuid rw console=ttyS0 genesis.test=macshell
-initrd /boot/genesis-initramfs.img
+search --no-floppy --file --set=root /EFI/BOOT/genesis-vmlinuz
+linux /EFI/BOOT/genesis-vmlinuz root=UUID=$uuid rw console=ttyS0 genesis.test=macshell
+initrd /EFI/BOOT/genesis-initramfs.img
 boot
 EOF
-grub-mkstandalone -O x86_64-efi -o "$work/efi/EFI/BOOT/BOOTX64.EFI" "boot/grub/grub.cfg=$work/grub.cfg"
+grub-mkstandalone --modules="part_gpt fat search search_fs_file linux normal" -O x86_64-efi -o "$work/efi/EFI/BOOT/BOOTX64.EFI" "boot/grub/grub.cfg=$work/grub.cfg"
 mmd -i "$work/efi.img" ::/EFI ::/EFI/BOOT
 mcopy -i "$work/efi.img" "$work/efi/EFI/BOOT/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
+mcopy -i "$work/efi.img" "$root/boot/genesis-vmlinuz" ::/EFI/BOOT/genesis-vmlinuz
+mcopy -i "$work/efi.img" "$root/boot/genesis-initramfs.img" ::/EFI/BOOT/genesis-initramfs.img
+mdir -i "$work/efi.img" ::/EFI/BOOT
 # Copy only into the newly created image, at validated sector offsets.
 dd if="$work/efi.img" of="$disk" bs=1M oflag=seek_bytes seek="$((efi_start*512))" conv=notrunc,sparse status=none
 dd if="$work/root.img" of="$disk" bs=1M oflag=seek_bytes seek="$((root_start*512))" conv=notrunc,sparse status=none
