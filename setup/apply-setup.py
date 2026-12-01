@@ -38,6 +38,8 @@ def main():
         if not isinstance(value, dict):
             raise ValueError("Invalid settings")
         value.update(accent=accent, appearanceMode=appearance)
+        # Use MacShell's original Liquid Glass styles on new profiles only.
+        value.setdefault("dockStyle" if component == "macdock" else "barStyle", "liquid")
         if family == "System":
             value.pop("fontFamily", None)
         else:
