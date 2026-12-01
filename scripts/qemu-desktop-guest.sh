@@ -30,7 +30,7 @@ pid=$!
 cleanup(){
   status=$?
   trap - EXIT
-  find "$XDG_RUNTIME_DIR/hypr" -name hyprland.log -type f -exec cp {} "$out/hyprland.log" \\; 2>/dev/null || true
+  find "$XDG_RUNTIME_DIR/hypr" -name hyprland.log -type f -exec cp {} "$out/hyprland.log" \; 2>/dev/null || true
   cp -a "$HOME/.local/state/lucasta/." "$out/" 2>/dev/null || true
   for log in session.log first-setup.log macshell.log pipewire.log wireplumber.log pipewire-pulse.log; do
     if [[ -f "$out/$log" ]]; then echo "=== $log ==="; tail -n 100 "$out/$log"; fi
@@ -61,7 +61,7 @@ dbus-update-activation-environment XDG_RUNTIME_DIR WAYLAND_DISPLAY HYPRLAND_INST
 # Give the original shell time to load its QML and shaders in software rendering.
 if grep -qw genesis.test=macshell /proc/cmdline; then
   # Wait for both actual panel namespaces, not just a fixed startup delay.
-  for i in $(seq 1 15); do
+  for i in $(seq 1 45); do
     if timeout 8s hyprctl -j layers > "$out/layers-poll.json" && python3 - "$out/layers-poll.json" <<'PY'
 import json, sys
 names = {item.get("namespace", "") for monitor in json.load(open(sys.argv[1])).values() for level in monitor.get("levels", {}).values() for item in level}
@@ -88,9 +88,13 @@ for query in clients layers; do
 done
 echo GENESIS_DESKTOP_FRAME_CAPTURED
 # Preserve the image even when the panel readiness assertion fails.
+sync
+# Serial fallback is bounded to avoid flooding journald on complex frames.
+if [[ $(stat -c %s "$out/initial-frame.png") -le 131072 ]]; then
 echo GENESIS_FRAME_BASE64_BEGIN
-base64 -w 76 "$out/initial-frame.png"
+base64 -w 76 "$out/initial-frame.png" || true
 echo GENESIS_FRAME_BASE64_END
+fi
 sync
 if grep -qw genesis.test=macshell /proc/cmdline; then
   python3 - "$out/layers.json" <<'PY'
