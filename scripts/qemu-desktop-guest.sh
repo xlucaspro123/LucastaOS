@@ -78,6 +78,23 @@ if grep -qw genesis.test=macshell /proc/cmdline; then
     if test -s "$HOME/.config/$shader"; then echo "GENESIS_SHADER_PRESENT $shader"; else echo "GENESIS_SHADER_MISSING $shader"; fi
   done
 fi
+# Launch the actual packaged installer in the isolated guest.
+if grep -qw genesis.test=installer /proc/cmdline; then
+  GENESIS_INSTALLER_SMOKE=1 qs -p /usr/share/lucasta/quickshell/Installer/shell.qml > "$out/installer.log" 2>&1 &
+  installer_pid=$!
+  installer_ready=0
+  for i in $(seq 1 60); do
+    kill -0 "$installer_pid" || { cat "$out/installer.log"; exit 1; }
+    if grep -q GENESIS_INSTALLER_PLAN_READY "$out/installer.log" && timeout 8s hyprctl -j clients > "$out/installer-clients.json" && python3 -c 'import json,sys; assert any("Instalar Lucasta OS" in c.get("title","") and c.get("mapped",False) for c in json.load(open(sys.argv[1])))' "$out/installer-clients.json"; then
+      installer_ready=1
+      break
+    fi
+    sleep 2
+  done
+  cat "$out/installer.log"
+  test "$installer_ready" = 1
+  echo GENESIS_INSTALLER_WINDOW_READY
+fi
 # Save the first frame before potentially slow IPC queries.
 for i in $(seq 1 3); do
   if timeout 45s grim "$out/initial-frame.png" && test -s "$out/initial-frame.png"; then break; fi
