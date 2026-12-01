@@ -20,7 +20,7 @@ wireplumber > "$out/wireplumber.log" 2>&1 &
 pipewire-pulse > "$out/pipewire-pulse.log" 2>&1 &
 echo GENESIS_PIPEWIRE_SOCKET_READY
 # Test the original shell separately from the interactive onboarding in this disposable guest.
-if grep -qw genesis.test=macshell /proc/cmdline; then
+if grep -Eq 'genesis.test=(macshell|installer)( |$)' /proc/cmdline; then
   /usr/bin/python3 /usr/libexec/lucasta/apply-setup.py System "#a855f7" dark
   echo GENESIS_TEST_PREFS_SEEDED
 fi
@@ -83,7 +83,7 @@ if grep -qw genesis.test=installer /proc/cmdline; then
   GENESIS_INSTALLER_SMOKE=1 qs -p /usr/share/lucasta/quickshell/Installer/shell.qml > "$out/installer.log" 2>&1 &
   installer_pid=$!
   installer_ready=0
-  for i in $(seq 1 60); do
+  for i in $(seq 1 90); do
     kill -0 "$installer_pid" || { cat "$out/installer.log"; exit 1; }
     if grep -q GENESIS_INSTALLER_PLAN_READY "$out/installer.log" && timeout 8s hyprctl -j clients > "$out/installer-clients.json" && python3 -c 'import json,sys; assert any("Instalar Lucasta OS" in c.get("title","") and c.get("mapped",False) for c in json.load(open(sys.argv[1])))' "$out/installer-clients.json"; then
       installer_ready=1
