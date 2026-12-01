@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 
 FloatingWindow {
     id: win
@@ -15,7 +16,22 @@ FloatingWindow {
     property int minimum: 40
     property int reserve: 20
     property bool reviewed: false
-    property var steps: ["Bienvenida", "Espacio", "Revisión"]
+    property var steps: ["Bienvenida", "Discos", "Espacio", "Revisión"]
+    property var disks: []
+    property string scanStatus: "Sin consultar"
+    Process {
+        id: scanner
+        command: ["/usr/bin/python3", "/usr/libexec/lucasta/storage-inventory.py"]
+        stdout: StdioCollector { id: storageOutput }
+        onExited: (code, status) => {
+            if (code !== 0) { win.disks = []; win.scanStatus = "No se pudieron consultar los discos."; return }
+            try {
+                const data = JSON.parse(storageOutput.text)
+                win.disks = data.disks
+                win.scanStatus = win.disks.length ? "Discos detectados (solo lectura)" : "No se detectaron discos físicos."
+            } catch(e) { win.disks = []; win.scanStatus = "Respuesta inválida." }
+        }
+    }
     function setSize(n) {
         if (!isFinite(n)) return
         allocated = Math.max(minimum, Math.min(available - reserve, Math.round(n)))
@@ -27,7 +43,7 @@ FloatingWindow {
         spacing: 18
         Label { text: "LUCASTA OS / GENESIS"; color: "#c5a4ff"; font.bold: true; font.pixelSize: 15 }
         Label { text: "Instalador · Vista previa"; color: "white"; font.pixelSize: 32; font.bold: true }
-        Label { Layout.fillWidth: true; text: "Modo simulación: no se detectan ni modifican discos reales."; color: "#f5cc82"; wrapMode: Text.WordWrap }
+        Label { Layout.fillWidth: true; text: "Modo simulación: la consulta de discos es de solo lectura; el reparto es ficticio."; color: "#f5cc82"; wrapMode: Text.WordWrap }
         RowLayout {
             Repeater {
                 model: win.steps
@@ -49,6 +65,36 @@ FloatingWindow {
                 Label { text: "Bienvenido a Lucasta OS"; font.pixelSize: 28; color: "white"; font.bold: true }
                 Label { Layout.fillWidth: true; text: "Aprende a repartir el espacio antes de instalar. Este ejemplo utiliza un espacio ficticio de 240 GB. No afecta a Windows ni a tus archivos."; color: "#d5cfe0"; wrapMode: Text.WordWrap }
                 Item { Layout.fillHeight: true }
+            }
+            ColumnLayout {
+                Label { text: "Almacenamiento detectado"; color: "white"; font.pixelSize: 26; font.bold: true }
+                Label { Layout.fillWidth: true; text: "Consultar no modifica los discos. El reparto de la siguiente pantalla sigue siendo ficticio."; color: "#d5cfe0"; wrapMode: Text.WordWrap }
+                Button { text: scanner.running ? "Consultando…" : "Consultar discos"; enabled: !scanner.running; onClicked: { win.scanStatus = "Consultando…"; scanner.running = true } }
+                Label { text: win.scanStatus; color: "#c5a4ff" }
+                ScrollView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    ColumnLayout {
+                        width: parent.width
+                        Repeater {
+                            model: win.disks
+                            delegate: ColumnLayout {
+                                required property var modelData
+                                Label { text: (modelData.model || modelData.name) + " · " + (modelData.sizeBytes / 1000000000).toFixed(1) + " GB"; color: "white"; font.bold: true }
+                                Label { text: modelData.path + (modelData.readOnly ? " · solo lectura" : "") + (modelData.removable ? " · extraíble" : ""); color: "#bfb7ce" }
+                                Repeater {
+                                    model: modelData.children
+                                    delegate: Label {
+                                        required property var modelData
+                                        text: "    " + modelData.name + " · " + (modelData.sizeBytes / 1000000000).toFixed(1) + " GB · " + (modelData.filesystem || "formato no identificado")
+                                        color: "#d5cfe0"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Label { Layout.fillWidth: true; text: "El tamaño del disco no indica cuánto puede reducirse una partición. No se ofrecen operaciones de escritura."; color: "#f5cc82"; wrapMode: Text.WordWrap }
             }
             ColumnLayout {
                 spacing: 14
@@ -106,7 +152,7 @@ FloatingWindow {
         RowLayout {
             Button { text: "Atrás"; enabled: win.step > 0; onClicked: win.step-- }
             Item { Layout.fillWidth: true }
-            Button { text: win.step === 2 ? "Finalizar simulación" : "Continuar"; enabled: win.step < 2 || win.reviewed; onClicked: { if (win.step < 2) win.step++; else done.open() } }
+            Button { text: win.step === 3 ? "Finalizar simulación" : "Continuar"; enabled: win.step < 3 || win.reviewed; onClicked: { if (win.step < 3) win.step++; else done.open() } }
         }
     }
     Dialog {
