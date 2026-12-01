@@ -2,7 +2,9 @@
 # Experimental optical boot of the already-tested Fedora desktop guest.
 # Run on an isolated CI runner only. No physical disk target, no installer.
 set -euo pipefail
-[[ $# == 2 ]] || { echo "Usage: $0 EXPORTED_GUEST_ROOT NEW_OUTPUT_DIR" >&2; exit 2; }
+[[ $# == 2 || $# == 3 ]] || { echo "Usage: $0 EXPORTED_GUEST_ROOT NEW_OUTPUT_DIR" >&2; exit 2; }
+mode=${3:-diagnostic}
+[[ "$mode" == diagnostic || "$mode" == interactive ]]
 root=$(realpath "$1")
 out=$(realpath -m "$2")
 [[ "$root" != / && ! -e "$out" && ! -L "$out" ]]
@@ -54,6 +56,13 @@ menuentry "Lucasta OS Genesis - experimental optical diagnostic" {
   initrd /boot/initramfs.gz
 }
 GRUB
-grub-mkrescue -o "$out/genesis-desktop-preview.iso" "$work/tree"
-(cd "$out" && sha256sum genesis-desktop-preview.iso > SHA256SUMS)
+name=genesis-desktop-preview.iso
+if [[ "$mode" == interactive ]]; then
+  test -f "$root/etc/sddm.conf.d/90-genesis-live.conf"
+  test ! -e "$root/etc/systemd/system/genesis-guest.service"
+  sed -i 's/experimental optical diagnostic/interactive experimental preview/; s/ genesis.test=macshell//' "$work/tree/boot/grub/grub.cfg"
+  name=genesis-interactive-preview.iso
+fi
+grub-mkrescue -o "$out/$name" "$work/tree"
+(cd "$out" && sha256sum "$name" > SHA256SUMS)
 echo GENESIS_PREVIEW_ISO_CREATED
