@@ -1,6 +1,6 @@
 Name:           lucasta-desktop
 Version:        0.0.1
-Release:        0.6%{?dist}
+Release:        0.7%{?dist}
 Summary:        Experimental Lucasta OS desktop integration
 License:        MIT
 URL:            https://github.com/xlucaspro123/LucastaOS
@@ -35,9 +35,12 @@ cp -a usr %{buildroot}/
 /usr/share/lucasta
 /usr/share/wayland-sessions/lucasta.desktop
 /usr/share/applications/lucasta-fonts.desktop
+/usr/share/applications/lucasta-installer.desktop
 /usr/libexec/lucasta
 
 %changelog
+* Tue Dec 01 2026 Lucasta OS contributors - 0.0.1-0.7
+- Include non-destructive installer simulation.
 * Mon Nov 30 2026 Lucasta OS contributors - 0.0.1-0.6
 - Use upstream session launcher and require graphical utilities and GTK portal.
 * Mon Nov 30 2026 Lucasta OS contributors - 0.0.1-0.5
