@@ -1,0 +1,63 @@
+name: Genesis interactive Live preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['build/interactive-live.Containerfile','scripts/interactive-live-probe.sh','scripts/build-desktop-preview-iso.sh','.github/workflows/interactive-preview.yml']
+permissions:
+  contents: read
+jobs:
+  interactive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y busybox-static cpio squashfs-tools grub-pc-bin grub-efi-amd64-bin xorriso mtools qemu-system-x86
+      - name: Build interactive root
+        run: |
+          docker build -f build/runtime.Containerfile -t genesis-runtime .
+          docker build -f build/qemu-runtime.Containerfile -t genesis-qemu .
+          docker build -f build/interactive-live.Containerfile -t genesis-interactive .
+      - name: Assemble instrumented test ISO
+        run: |
+          set -euo pipefail
+          root=$(mktemp -d)
+          cid=$(docker create genesis-interactive)
+          trap 'docker rm "$cid" >/dev/null; sudo rm -rf "$root"' EXIT
+          docker export "$cid" | sudo tar -xf - -C "$root"
+          sudo bash scripts/build-desktop-preview-iso.sh "$root" "$PWD/build/interactive-test" interactive-test
+          sudo chown -R "$(id -u):$(id -g)" build/interactive-test
+          (cd build/interactive-test && sha256sum -c SHA256SUMS)
+      - name: Verify interactive session stays alive
+        run: |
+          set -euo pipefail
+          mkdir -p build/interactive-report
+          qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 6144 -cdrom build/interactive-test/genesis-interactive-test.iso -boot d -vga none -device virtio-vga -display none -serial file:build/interactive-report/serial.log -monitor "unix:$RUNNER_TEMP/genesis-monitor,server=on,wait=off" -nic none -no-reboot &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 240); do
+            kill -0 "$pid"
+            if grep -q GENESIS_INTERACTIVE_SESSION_PERSISTED build/interactive-report/serial.log 2>/dev/null; then break; fi
+            sleep 2
+          done
+          grep -q GENESIS_OPTICAL_ROOT_READY build/interactive-report/serial.log
+          grep -q GENESIS_INTERACTIVE_SESSION_READY build/interactive-report/serial.log
+          grep -q GENESIS_INTERACTIVE_SESSION_PERSISTED build/interactive-report/serial.log
+          kill -0 "$pid"
+          python3 - <<'PY'
+          import os, socket, time
+          with socket.socket(socket.AF_UNIX) as s:
+              s.settimeout(5)
+              s.connect(os.path.join(os.environ["RUNNER_TEMP"], "genesis-monitor"))
+              s.sendall(("screendump " + os.path.abspath("build/interactive-report/frame.ppm") + "\n").encode())
+              time.sleep(2)
+          PY
+          test -s build/interactive-report/frame.ppm
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: genesis-interactive-report
+          path: build/interactive-report/
+          retention-days: 3
