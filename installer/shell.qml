@@ -1,0 +1,120 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Quickshell
+
+FloatingWindow {
+    id: win
+    implicitWidth: 900
+    implicitHeight: 620
+    title: "Instalar Lucasta OS — simulador"
+    color: "#16131e"
+    property int step: 0
+    property int available: 240
+    property int allocated: 100
+    property int minimum: 40
+    property int reserve: 20
+    property bool reviewed: false
+    property var steps: ["Bienvenida", "Espacio", "Revisión"]
+    function setSize(n) {
+        if (!isFinite(n)) return
+        allocated = Math.max(minimum, Math.min(available - reserve, Math.round(n)))
+        reviewed = false
+    }
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 32
+        spacing: 18
+        Label { text: "LUCASTA OS / GENESIS"; color: "#c5a4ff"; font.bold: true; font.pixelSize: 15 }
+        Label { text: "Instalador · Vista previa"; color: "white"; font.pixelSize: 32; font.bold: true }
+        Label { Layout.fillWidth: true; text: "Modo simulación: no se detectan ni modifican discos reales."; color: "#f5cc82"; wrapMode: Text.WordWrap }
+        RowLayout {
+            Repeater {
+                model: win.steps
+                Label {
+                    required property string modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    text: (index + 1) + ". " + modelData
+                    color: win.step === index ? "#c5a4ff" : "#aaa5b4"
+                    font.bold: win.step === index
+                }
+            }
+        }
+        StackLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            currentIndex: win.step
+            ColumnLayout {
+                Label { text: "Bienvenido a Lucasta OS"; font.pixelSize: 28; color: "white"; font.bold: true }
+                Label { Layout.fillWidth: true; text: "Aprende a repartir el espacio antes de instalar. Este ejemplo utiliza un espacio ficticio de 240 GB. No afecta a Windows ni a tus archivos."; color: "#d5cfe0"; wrapMode: Text.WordWrap }
+                Item { Layout.fillHeight: true }
+            }
+            ColumnLayout {
+                spacing: 14
+                Label { text: "¿Cuánto espacio quieres para Lucasta OS?"; color: "white"; font.pixelSize: 23; font.bold: true }
+                Label { Layout.fillWidth: true; text: "Arrastra el control o escribe un número. Ambas opciones se actualizan juntas."; color: "#d5cfe0"; wrapMode: Text.WordWrap }
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 62
+                    radius: 14
+                    clip: true
+                    color: "#454050"
+                    Rectangle { width: parent.width * win.allocated / win.available; height: parent.height; color: "#8752d6"; radius: 10 }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        Label { Layout.fillWidth: true; text: "Lucasta OS: " + win.allocated + " GB"; color: "white"; font.bold: true }
+                        Label { text: (win.available - win.allocated) + " GB restantes"; color: "white" }
+                    }
+                }
+                Slider {
+                    Layout.fillWidth: true
+                    from: win.minimum
+                    to: win.available - win.reserve
+                    stepSize: 1
+                    value: win.allocated
+                    Accessible.name: "Espacio para Lucasta OS en GB"
+                    onMoved: win.setSize(value)
+                }
+                RowLayout {
+                    Label { text: "Escribir espacio:"; color: "white" }
+                    SpinBox {
+                        from: win.minimum
+                        to: win.available - win.reserve
+                        value: win.allocated
+                        editable: true
+                        Accessible.name: "Cantidad de gigabytes"
+                        onValueModified: win.setSize(value)
+                    }
+                    Label { text: "GB"; color: "white" }
+                    Item { Layout.fillWidth: true }
+                    Button { text: "Restablecer"; onClicked: win.setSize(100) }
+                }
+                Label { Layout.fillWidth: true; text: "En este ejemplo: mínimo 40 GB para Lucasta OS y 20 GB sin asignar. Los requisitos reales se calcularán en una versión posterior."; color: "#bfb7ce"; wrapMode: Text.WordWrap }
+                Item { Layout.fillHeight: true }
+            }
+            ColumnLayout {
+                Label { text: "Revisa tu distribución"; color: "white"; font.pixelSize: 26; font.bold: true }
+                Label { text: "Lucasta OS: " + win.allocated + " GB"; color: "white"; font.pixelSize: 20 }
+                Label { text: "Espacio restante: " + (win.available - win.allocated) + " GB"; color: "#d5cfe0"; font.pixelSize: 20 }
+                Label { Layout.fillWidth: true; text: "No se formateará ni reducirá ninguna partición. Esta pantalla solo muestra un plan ficticio."; color: "#f5cc82"; wrapMode: Text.WordWrap }
+                CheckBox { text: "Entiendo que esto es una simulación"; checked: win.reviewed; onToggled: win.reviewed = checked }
+                Item { Layout.fillHeight: true }
+            }
+        }
+        RowLayout {
+            Button { text: "Atrás"; enabled: win.step > 0; onClicked: win.step-- }
+            Item { Layout.fillWidth: true }
+            Button { text: win.step === 2 ? "Finalizar simulación" : "Continuar"; enabled: win.step < 2 || win.reviewed; onClicked: { if (win.step < 2) win.step++; else done.open() } }
+        }
+    }
+    Dialog {
+        id: done
+        title: "Plan de ejemplo completado"
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Ok
+        Label { text: "No se ha escrito nada en ningún disco."; color: "white" }
+    }
+}
