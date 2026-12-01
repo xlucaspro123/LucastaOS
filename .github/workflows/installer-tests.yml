@@ -1,0 +1,19 @@
+name: Genesis installer tests
+on:
+  push:
+    branches: [main, 'genesis/**']
+    paths: ['installer/**','tests/test_storage_inventory.py','.github/workflows/installer-tests.yml','scripts/stage-desktop.sh']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  storage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_storage_inventory.py -v
+      - run: python3 installer/storage-inventory.py
