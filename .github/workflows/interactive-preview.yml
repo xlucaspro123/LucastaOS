@@ -42,6 +42,7 @@ jobs:
             if grep -q GENESIS_INTERACTIVE_SESSION_PERSISTED build/interactive-report/serial.log 2>/dev/null; then break; fi
             sleep 2
           done
+          tail -n 180 build/interactive-report/serial.log || true
           grep -q GENESIS_OPTICAL_ROOT_READY build/interactive-report/serial.log
           grep -q GENESIS_INTERACTIVE_SESSION_READY build/interactive-report/serial.log
           grep -q GENESIS_INTERACTIVE_SESSION_PERSISTED build/interactive-report/serial.log
@@ -55,6 +56,22 @@ jobs:
               time.sleep(2)
           PY
           test -s build/interactive-report/frame.ppm
+      - name: Build normal preview only after session smoke passes
+        run: |
+          set -euo pipefail
+          root=$(mktemp -d)
+          cid=$(docker create genesis-interactive)
+          trap 'docker rm "$cid" >/dev/null; sudo rm -rf "$root"' EXIT
+          docker export "$cid" | sudo tar -xf - -C "$root"
+          sudo bash scripts/build-desktop-preview-iso.sh "$root" "$PWD/build/interactive-preview" interactive
+          sudo chown -R "$(id -u):$(id -g)" build/interactive-preview
+          (cd build/interactive-preview && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success()
+        with:
+          name: genesis-interactive-experimental-iso
+          path: build/interactive-preview/
+          retention-days: 3
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
