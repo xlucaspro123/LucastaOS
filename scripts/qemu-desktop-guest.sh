@@ -72,9 +72,15 @@ PY
     sleep 2
   done
 fi
+# Inspect shader outputs before screenshot capture, which can stall under TCG.
+if grep -qw genesis.test=macshell /proc/cmdline; then
+  for shader in macbar/liquidglass.frag.qsb macdock/liquidglass.frag.qsb macdock/dockglass.frag.qsb; do
+    if test -s "$HOME/.config/$shader"; then echo "GENESIS_SHADER_PRESENT $shader"; else echo "GENESIS_SHADER_MISSING $shader"; fi
+  done
+fi
 # Save the first frame before potentially slow IPC queries.
 for i in $(seq 1 3); do
-  if timeout 20s grim "$out/initial-frame.png" && test -s "$out/initial-frame.png"; then break; fi
+  if timeout 45s grim "$out/initial-frame.png" && test -s "$out/initial-frame.png"; then break; fi
   sleep 2
 done
 test -s "$out/initial-frame.png"
@@ -106,8 +112,6 @@ assert any("macdock" in name.lower() for name in names), "MacDock not visible"
 assert any("macbar" in name.lower() for name in names), "MacBar not visible"
 PY
   echo GENESIS_MACSHELL_LAYERS_READY
-  for shader in macbar/liquidglass.frag.qsb macdock/liquidglass.frag.qsb macdock/dockglass.frag.qsb; do
-    if test -s "$HOME/.config/$shader"; then echo "GENESIS_SHADER_PRESENT $shader"; else echo "GENESIS_SHADER_MISSING $shader"; fi
-  done
+
 fi
 # First Setup and MacShell are separate readiness gates.
