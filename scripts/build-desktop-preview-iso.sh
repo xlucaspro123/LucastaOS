@@ -53,6 +53,15 @@ chmod 0755 "$work/init/init"
 # BusyBox loop mounting needs the loop driver available.
 sed -i 's/sr_mod isofs/sr_mod loop isofs/' "$work/init/init"
 (cd "$work/init" && find . -print0 | cpio --null -o -H newc | gzip -1) > "$work/tree/boot/initramfs.gz"
+# OCI exports do not guarantee Fedora SELinux labels. Fail closed for interactive
+# images if the offline relabel cannot be applied and verified.
+if [[ "$mode" != diagnostic ]]; then
+  contexts="$root/etc/selinux/targeted/contexts/files/file_contexts"
+  test -s "$contexts"
+  setfiles -F -r "$root" "$contexts" "$root"
+  getfattr -n security.selinux --only-values "$root/usr/lib/systemd/systemd" | grep -aFq ':init_exec_t:'
+  echo GENESIS_SELINUX_ROOT_LABELS_READY
+fi
 mksquashfs "$root" "$work/tree/rootfs.squashfs" -noappend -comp zstd -processors 2 -e boot/genesis-initramfs.img tmp/candidates tmp/macshell tmp/local-rpm src .dockerenv run/.containerenv
 cat > "$work/tree/boot/grub/grub.cfg" <<'GRUB'
 set timeout=0
