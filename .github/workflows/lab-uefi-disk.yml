@@ -2,7 +2,7 @@ name: Genesis UEFI disk boot lab
 on:
   push:
     branches: [main]
-    paths: ['scripts/build-lab-uefi-disk.sh','.github/workflows/lab-uefi-disk.yml']
+    paths: ['build/runtime.Containerfile','packages/lucasta-desktop.spec','scripts/build-lab-uefi-disk.sh','.github/workflows/lab-uefi-disk.yml']
   workflow_dispatch:
 permissions:
   contents: read
