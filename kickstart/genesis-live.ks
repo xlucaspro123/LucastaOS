@@ -26,6 +26,8 @@ dbus
 polkit
 sddm
 hyprland
+hyprland-guiutils
+xdg-desktop-portal-gtk
 quickshell
 xdg-desktop-portal-hyprland
 xdg-desktop-portal
