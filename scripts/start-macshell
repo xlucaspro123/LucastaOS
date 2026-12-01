@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+# Isolate the installer smoke test from the full desktop; normal sessions unchanged.
+if grep -qw genesis.test=installer /proc/cmdline; then exit 0; fi
 : "${XDG_RUNTIME_DIR:?Missing session runtime directory}"
 : "${HYPRLAND_INSTANCE_SIGNATURE:?Not in a Hyprland session}"
 : "${WAYLAND_DISPLAY:?Missing Wayland display}"
