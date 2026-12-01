@@ -30,7 +30,7 @@ pid=$!
 cleanup(){
   status=$?
   trap - EXIT
-  cp -a "$XDG_RUNTIME_DIR/hypr" "$out/hypr-runtime" 2>/dev/null || true
+  find "$XDG_RUNTIME_DIR/hypr" -name hyprland.log -type f -exec cp {} "$out/hyprland.log" \\; 2>/dev/null || true
   cp -a "$HOME/.local/state/lucasta/." "$out/" 2>/dev/null || true
   for log in session.log first-setup.log macshell.log pipewire.log wireplumber.log pipewire-pulse.log; do
     if [[ -f "$out/$log" ]]; then echo "=== $log ==="; tail -n 100 "$out/$log"; fi
@@ -59,7 +59,19 @@ test -n "$socket"
 export WAYLAND_DISPLAY="$socket"
 dbus-update-activation-environment XDG_RUNTIME_DIR WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XDG_SESSION_TYPE || true
 # Give the original shell time to load its QML and shaders in software rendering.
-if grep -qw genesis.test=macshell /proc/cmdline; then sleep 20; fi
+if grep -qw genesis.test=macshell /proc/cmdline; then
+  # Wait for both actual panel namespaces, not just a fixed startup delay.
+  for i in $(seq 1 15); do
+    if timeout 8s hyprctl -j layers > "$out/layers-poll.json" && python3 - "$out/layers-poll.json" <<'PY'
+import json, sys
+names = {item.get("namespace", "") for monitor in json.load(open(sys.argv[1])).values() for level in monitor.get("levels", {}).values() for item in level}
+print("Observed layers:", sorted(names))
+sys.exit(0 if {"macdock", "macbar"} <= names else 1)
+PY
+    then break; fi
+    sleep 2
+  done
+fi
 # Save the first frame before potentially slow IPC queries.
 for i in $(seq 1 3); do
   if timeout 20s grim "$out/initial-frame.png" && test -s "$out/initial-frame.png"; then break; fi
@@ -75,6 +87,11 @@ for query in clients layers; do
   cat "$out/$query.json"
 done
 echo GENESIS_DESKTOP_FRAME_CAPTURED
+# Preserve the image even when the panel readiness assertion fails.
+echo GENESIS_FRAME_BASE64_BEGIN
+base64 -w 76 "$out/initial-frame.png"
+echo GENESIS_FRAME_BASE64_END
+sync
 if grep -qw genesis.test=macshell /proc/cmdline; then
   python3 - "$out/layers.json" <<'PY'
 import json, sys
@@ -86,9 +103,4 @@ assert any("macbar" in name.lower() for name in names), "MacBar not visible"
 PY
   echo GENESIS_MACSHELL_LAYERS_READY
 fi
-# Transfer evidence through the serial log as a fallback if disk extraction fails.
-echo GENESIS_FRAME_BASE64_BEGIN
-base64 -w 76 "$out/initial-frame.png"
-echo GENESIS_FRAME_BASE64_END
-sync
 # First Setup and MacShell are separate readiness gates.
