@@ -1,0 +1,39 @@
+name: Genesis Live builder readiness
+on:
+  workflow_dispatch:
+  push:
+    branches: ['genesis/**']
+    paths: ['.github/workflows/live-builder-tools.yml','kickstart/genesis-live.ks','scripts/build-live-image.sh']
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    container: fedora:45
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install official image builder tools
+        run: dnf -y install lorax lorax-lmc-novirt pykickstart createrepo_c xorriso squashfs-tools
+      - name: Validate recipe and record builder capabilities
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/live-readiness
+          ksvalidator kickstart/genesis-live.ks
+          bash -n scripts/build-live-image.sh
+          livemedia-creator --help > build/live-readiness/lorax-options.txt
+          rpm -q lorax lorax-lmc-novirt pykickstart createrepo_c xorriso squashfs-tools > build/live-readiness/tools.txt
+          df -h > build/live-readiness/storage.txt
+          for arg in --no-virt --make-iso --ks --resultdir --project --releasever --volid --iso-name --logfile; do
+            grep -Fq -- "$arg" build/live-readiness/lorax-options.txt
+          done
+          echo 'GENESIS_LIVE_TOOLCHAIN_READY'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: genesis-live-builder-readiness
+          path: build/live-readiness/
+          retention-days: 3
