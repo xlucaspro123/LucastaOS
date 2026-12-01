@@ -2,7 +2,7 @@ name: Genesis native QEMU desktop
 on:
   push:
     branches: ['genesis/**']
-    paths: ['build/qemu-runtime.Containerfile','build/runtime.Containerfile','scripts/qemu-desktop-guest.sh','.github/workflows/qemu-desktop.yml']
+    paths: ['build/qemu-runtime.Containerfile','build/runtime.Containerfile','scripts/qemu-desktop-guest.sh','scripts/start-*','.github/workflows/qemu-desktop.yml']
   pull_request:
     branches: [main]
     paths: ['build/qemu-runtime.Containerfile','build/runtime.Containerfile','scripts/qemu-desktop-guest.sh','.github/workflows/qemu-desktop.yml']
@@ -44,9 +44,12 @@ jobs:
           timeout 600 qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 4096 -kernel build/qemu-results/vmlinuz -initrd build/qemu-results/initramfs.img -append 'root=/dev/vda rw console=ttyS0 systemd.unit=genesis-guest.target' -drive "file=$RUNNER_TEMP/genesis-guest.ext4,format=raw,if=virtio" -vga none -device virtio-vga -display none -serial stdio -monitor none -nic none -no-reboot 2>&1 | tee build/qemu-results/serial.log
           rc=${PIPESTATUS[0]}
           set -e
-          for f in initial-frame.png session.log guest-session.log config-errors.txt monitors.json clients.json layers.json; do
-            debugfs -R "dump /home/genesis/results/$f build/qemu-results/$f" "$RUNNER_TEMP/genesis-guest.ext4" 2>/dev/null || true
+          for f in initial-frame.png session.log guest-session.log config-errors.txt monitors.json clients.json layers.json first-setup.log macshell.log; do
+            debugfs -R "dump /home/genesis/results/$f build/qemu-results/$f" "$RUNNER_TEMP/genesis-guest.ext4" || true
           done
+          if ! test -s build/qemu-results/initial-frame.png; then
+            sed -n '/GENESIS_FRAME_BASE64_BEGIN/,/GENESIS_FRAME_BASE64_END/p' build/qemu-results/serial.log | sed '1d;$d' | sed -E 's/^.*genesis-guest-root\[[0-9]+\]: //' | tr -d '\r' | base64 -d > build/qemu-results/initial-frame.png || true
+          fi
           rm -f build/qemu-results/vmlinuz build/qemu-results/initramfs.img
           test "$rc" = 0
           grep -q GENESIS_DESKTOP_FRAME_CAPTURED build/qemu-results/serial.log
