@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Read-only CI probe. Never starts a session, modifies disks or powers off.
 set -euo pipefail
+echo GENESIS_INTERACTIVE_PROBE_STARTED
 for i in $(seq 1 120); do
+  if (( i % 15 == 1 )); then loginctl list-sessions --no-pager; fi
   while read -r sid uid user rest; do
     [[ "$user" == genesis ]] || continue
     [[ "$(loginctl show-session "$sid" -p Type --value)" == wayland ]] || continue
