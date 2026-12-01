@@ -9,6 +9,11 @@ out="$HOME/results"
 mkdir -p "$out"
 exec > >(tee "$out/guest-session.log") 2>&1
 echo GENESIS_DESKTOP_GUEST_STARTED
+# Test the original shell separately from the interactive onboarding in this disposable guest.
+if grep -qw genesis.test=macshell /proc/cmdline; then
+  /usr/bin/python3 /usr/libexec/lucasta/apply-setup.py System "#a855f7" dark
+  echo GENESIS_TEST_PREFS_SEEDED
+fi
 ls -l /dev/dri || true
 /usr/libexec/lucasta/start-session > "$out/session.log" 2>&1 &
 pid=$!
@@ -43,6 +48,8 @@ socket=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'wayland-*' -printf '
 test -n "$socket"
 export WAYLAND_DISPLAY="$socket"
 dbus-update-activation-environment XDG_RUNTIME_DIR WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XDG_SESSION_TYPE || true
+# Give the original shell time to load its QML and shaders in software rendering.
+if grep -qw genesis.test=macshell /proc/cmdline; then sleep 20; fi
 # Save the first frame before potentially slow IPC queries.
 for i in $(seq 1 3); do
   if timeout 20s grim "$out/initial-frame.png" && test -s "$out/initial-frame.png"; then break; fi
@@ -58,6 +65,17 @@ for query in clients layers; do
   cat "$out/$query.json"
 done
 echo GENESIS_DESKTOP_FRAME_CAPTURED
+if grep -qw genesis.test=macshell /proc/cmdline; then
+  python3 - "$out/layers.json" <<'PY'
+import json, sys
+layers = json.load(open(sys.argv[1]))
+names = {item.get("namespace", "") for monitor in layers.values() for level in monitor.get("levels", {}).values() for item in level}
+print("MacShell layer namespaces:", sorted(names))
+assert any("macdock" in name.lower() for name in names), "MacDock not visible"
+assert any("macbar" in name.lower() for name in names), "MacBar not visible"
+PY
+  echo GENESIS_MACSHELL_LAYERS_READY
+fi
 # Transfer evidence through the serial log as a fallback if disk extraction fails.
 echo GENESIS_FRAME_BASE64_BEGIN
 base64 -w 76 "$out/initial-frame.png"
