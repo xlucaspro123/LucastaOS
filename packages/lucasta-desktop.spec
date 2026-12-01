@@ -1,12 +1,14 @@
 Name:           lucasta-desktop
 Version:        0.0.1
-Release:        0.5%{?dist}
+Release:        0.6%{?dist}
 Summary:        Experimental Lucasta OS desktop integration
 License:        MIT
 URL:            https://github.com/xlucaspro123/LucastaOS
 Source0:        %{name}-%{version}.tar.gz
 BuildArch:      noarch
 Requires:       hyprland >= 0.55
+Requires:       hyprland-guiutils
+Requires:       xdg-desktop-portal-gtk
 Requires:       quickshell >= 0.3.0
 Requires:       kitty
 Requires:       util-linux
@@ -36,6 +38,8 @@ cp -a usr %{buildroot}/
 /usr/libexec/lucasta
 
 %changelog
+* Mon Nov 30 2026 Lucasta OS contributors - 0.0.1-0.6
+- Use upstream session launcher and require graphical utilities and GTK portal.
 * Mon Nov 30 2026 Lucasta OS contributors - 0.0.1-0.5
 - Require Qt Multimedia for original MacShell LiveWall.
 * Mon Nov 30 2026 Lucasta OS contributors - 0.0.1-0.4
