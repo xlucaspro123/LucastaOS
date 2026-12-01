@@ -38,7 +38,15 @@ FloatingWindow {
                 if (p.mode !== "simulation" || p.installationEnabled !== false || p.allocationGB !== win.allocated || p.capacityGB !== win.available || p.firmware !== win.firmware || p.operations.length !== 0) throw Error("Plan inválido")
                 win.volumePlan = p
                 win.planStatus = "Plan de ejemplo validado."
+                if (Quickshell.env("GENESIS_INSTALLER_SMOKE") === "1") console.log("GENESIS_INSTALLER_PLAN_READY")
             } catch(e) { win.planStatus = "Respuesta de planificación inválida." }
+        }
+    }
+    // Dedicated smoke mode is restricted to the disposable CI guest by its launcher.
+    Component.onCompleted: {
+        if (Quickshell.env("GENESIS_INSTALLER_SMOKE") === "1") {
+            win.step = 4
+            win.requestPlan()
         }
     }
     property var disks: []
