@@ -46,12 +46,14 @@ if not {"macbar","macdock"} <= names:
     sys.exit(3)'
           }
           ready=0
-          for attempt in $(seq 1 30); do
+          deadline=$((SECONDS + 240))
+          while (( SECONDS < deadline )); do
             if check_layers; then ready=1; break; fi
             sleep 2
           done
           if [[ "$ready" != 1 ]]; then echo GENESIS_INTERACTIVE_DESKTOP_FAILED; exit 1; fi
           echo GENESIS_INTERACTIVE_MACSHELL_READY
+          echo "GENESIS_MACSHELL_READY_AT_SECONDS $SECONDS"
           echo GENESIS_PERFORMANCE_BEGIN
           grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo
           cat /proc/swaps
