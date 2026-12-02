@@ -36,7 +36,7 @@ def main():
         pg = ns["pygame"]
         state = ns["State"]()
         frames = []
-        count = 300
+        count = 360
         try:
             for i in range(count):
                 ns["draw"](i / count * ns["duration"], state)
@@ -44,18 +44,18 @@ def main():
                 frames.append(frame.quantize(colors=256))
             output.parent.mkdir(parents=True, exist_ok=True)
             dest = root / "genesis.gif"
-            frames[0].save(dest, save_all=True, append_images=frames[1:], duration=50, loop=0, optimize=True)
+            frames[0].save(dest, save_all=True, append_images=frames[1:], duration=50, optimize=True)
             with Image.open(dest) as gif:
                 total = 0
                 for i in range(gif.n_frames):
                     gif.seek(i)
                     total += gif.info.get("duration", 0)
-                if total != 15000:
+                if total != 18000:
                     raise RuntimeError(f"Unexpected duration: {total} ms")
             shutil.copyfile(dest, output)
         finally:
             pg.quit()
-    print(f"Rendered {output} (15 seconds)")
+    print(f"Rendered {output} (18 seconds)")
 
 if __name__ == "__main__":
     main()
