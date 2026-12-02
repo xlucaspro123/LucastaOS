@@ -14,3 +14,7 @@ COPY scripts/interactive-live-probe.sh /usr/local/bin/genesis-interactive-probe
 RUN chmod 0755 /usr/local/bin/genesis-interactive-probe && printf '%s\n' '[Unit]' 'Description=Genesis interactive session smoke probe' 'After=sddm.service' 'ConditionKernelCommandLine=genesis.interactive_test=1' '[Service]' 'Type=oneshot' 'ExecStart=/usr/local/bin/genesis-interactive-probe' 'TimeoutStartSec=900' 'StandardOutput=journal+console' 'StandardError=journal+console' '[Install]' 'WantedBy=multi-user.target' > /etc/systemd/system/genesis-interactive-probe.service && systemctl enable genesis-interactive-probe.service
 COPY scripts/macshell-fedora-check.sh /usr/local/bin/genesis-macshell-check
 RUN bash /usr/local/bin/genesis-macshell-check
+
+# Use compressed RAM swap instead of adding swap I/O to mechanical disks.
+# Fedora's zram generator enables the device at boot; no physical swap is created.
+RUN dnf -y install zram-generator-defaults && dnf clean all && install -d /etc/systemd/zram-generator.conf.d && printf '%s\n' '[zram0]' 'zram-size = min(ram / 2, 4096)' 'compression-algorithm = lz4' > /etc/systemd/zram-generator.conf.d/90-lucasta.conf
