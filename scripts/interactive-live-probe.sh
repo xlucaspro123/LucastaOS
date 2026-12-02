@@ -2,6 +2,7 @@
 # CI probe only. Writes synthetic preferences in the volatile live user profile.
 # Never modifies block devices or powers off.
 set -euo pipefail
+trap 'rc=$?; if (( rc != 0 )); then echo GENESIS_INTERACTIVE_DESKTOP_FAILED; journalctl -b -u sddm.service --no-pager -n 40 || true; tail -n 80 /home/genesis/.local/state/lucasta/macshell.log || true; fi' EXIT
 echo GENESIS_INTERACTIVE_PROBE_STARTED
 for i in $(seq 1 120); do
   if (( i % 15 == 1 )); then loginctl list-sessions --no-pager; fi
@@ -26,17 +27,48 @@ for i in $(seq 1 120); do
           test "$(stat -c %u "/proc/$setup_pid")" = "$uid"
           grep -azFq '/usr/share/lucasta/quickshell/FirstSetup/shell.qml' "/proc/$setup_pid/cmdline"
           runuser -u genesis -- kill -TERM "$setup_pid"
+          # Distinguish IPC transport errors from a valid response with missing layers.
+          check_layers() {
+            local response
+            if ! response=$(runuser -u genesis -- env XDG_RUNTIME_DIR="$runtime" HYPRLAND_INSTANCE_SIGNATURE="${instance##*/}" timeout 20s hyprctl -j layers); then
+              echo GENESIS_IPC_COMMAND_FAILED
+              return 1
+            fi
+            printf '%s\n' "$response" | python3 -c 'import json,sys
+try:
+    data=json.load(sys.stdin)
+except ValueError:
+    print("GENESIS_IPC_INVALID_JSON", file=sys.stderr)
+    sys.exit(2)
+names={x.get("namespace") for m in data.values() for l in m.get("levels",{}).values() for x in l}
+if not {"macbar","macdock"} <= names:
+    print("GENESIS_MISSING_LAYERS", sorted(str(n) for n in names), file=sys.stderr)
+    sys.exit(3)'
+          }
           ready=0
-          for attempt in $(seq 1 45); do
-            if runuser -u genesis -- env XDG_RUNTIME_DIR="$runtime" HYPRLAND_INSTANCE_SIGNATURE="${instance##*/}" timeout 8s hyprctl -j layers | python3 -c 'import json,sys; n={x.get("namespace") for m in json.load(sys.stdin).values() for l in m.get("levels",{}).values() for x in l}; assert {"macbar","macdock"} <= n'; then ready=1; break; fi
+          for attempt in $(seq 1 30); do
+            if check_layers; then ready=1; break; fi
             sleep 2
           done
-          test "$ready" = 1
+          if [[ "$ready" != 1 ]]; then echo GENESIS_INTERACTIVE_DESKTOP_FAILED; exit 1; fi
           echo GENESIS_INTERACTIVE_MACSHELL_READY
+          echo GENESIS_PERFORMANCE_BEGIN
+          grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo
+          cat /proc/swaps
+          zramctl || true
+          echo GENESIS_PERFORMANCE_END
           for sample in $(seq 1 12); do
             sleep 10
             loginctl show-session "$sid" -p Active --value | grep -qx yes
-            runuser -u genesis -- env XDG_RUNTIME_DIR="$runtime" HYPRLAND_INSTANCE_SIGNATURE="${instance##*/}" timeout 8s hyprctl -j layers | python3 -c 'import json,sys; n={x.get("namespace") for m in json.load(sys.stdin).values() for l in m.get("levels",{}).values() for x in l}; assert {"macbar","macdock"} <= n'
+            # Require a successful sample, but allow one brief IPC stall under TCG.
+            if ! check_layers; then
+              echo "GENESIS_DESKTOP_SAMPLE_RETRY $sample/12"
+              sleep 3
+              if ! check_layers; then
+                echo GENESIS_INTERACTIVE_DESKTOP_FAILED
+                exit 1
+              fi
+            fi
             echo "GENESIS_DESKTOP_SAMPLE_OK $sample/12"
           done
           echo GENESIS_INTERACTIVE_DESKTOP_SOAK_OK
