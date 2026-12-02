@@ -21,7 +21,11 @@ for i in $(seq 1 120); do
           runuser -u genesis -- env HOME=/home/genesis XDG_CONFIG_HOME=/home/genesis/.config /usr/bin/python3 /usr/libexec/lucasta/apply-setup.py System "#a855f7" dark
           # Close only the identified first-run instance, letting start-macshell continue.
           client=$(runuser -u genesis -- env XDG_RUNTIME_DIR="$runtime" HYPRLAND_INSTANCE_SIGNATURE="${instance##*/}" timeout 8s hyprctl -j clients | python3 -c 'import json,sys; a=[c["address"] for c in json.load(sys.stdin) if c.get("mapped") and c.get("title")=="Lucasta First Setup"]; assert len(a)==1; print(a[0])')
-          runuser -u genesis -- env XDG_RUNTIME_DIR="$runtime" HYPRLAND_INSTANCE_SIGNATURE="${instance##*/}" timeout 8s hyprctl dispatch "closewindow" "address:$client"
+          # Use the process ID from the mapped onboarding window, not legacy dispatch syntax.
+          setup_pid=$(runuser -u genesis -- env XDG_RUNTIME_DIR="$runtime" HYPRLAND_INSTANCE_SIGNATURE="${instance##*/}" timeout 8s hyprctl -j clients | python3 -c 'import json,sys; a=[c["pid"] for c in json.load(sys.stdin) if c.get("mapped") and c.get("title")=="Lucasta First Setup"]; assert len(a)==1 and a[0]>1; print(a[0])')
+          test "$(stat -c %u "/proc/$setup_pid")" = "$uid"
+          grep -azFq '/usr/share/lucasta/quickshell/FirstSetup/shell.qml' "/proc/$setup_pid/cmdline"
+          runuser -u genesis -- kill -TERM "$setup_pid"
           ready=0
           for attempt in $(seq 1 45); do
             if runuser -u genesis -- env XDG_RUNTIME_DIR="$runtime" HYPRLAND_INSTANCE_SIGNATURE="${instance##*/}" timeout 8s hyprctl -j layers | python3 -c 'import json,sys; n={x.get("namespace") for m in json.load(sys.stdin).values() for l in m.get("levels",{}).values() for x in l}; assert {"macbar","macdock"} <= n'; then ready=1; break; fi
