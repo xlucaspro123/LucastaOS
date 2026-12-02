@@ -25,22 +25,29 @@ FloatingWindow {
         reviewed = false
         volumePlan = null
         planStatus = "Calculando…"
+        console.log("GENESIS_INSTALLER_PLAN_REQUEST", available, allocated, firmware)
         planner.command = ["/usr/bin/python3", "/usr/libexec/lucasta/storage-plan.py", String(available), String(allocated), firmware]
         planner.running = true
     }
     Process {
         id: planner
-        stdout: StdioCollector { id: planOutput }
+        stderr: SplitParser { onRead: data => console.warn("Storage planner:", data) }
+        stdout: StdioCollector {
+            id: planOutput
+            onStreamFinished: win.acceptPlan(text)
+        }
         onExited: (code, status) => {
-            if (code !== 0) { win.planStatus = "No se pudo validar el reparto."; return }
+            if (code !== 0) { win.volumePlan = null; win.reviewed = false; win.planStatus = "No se pudo validar el reparto."; console.warn("Storage planner exit:", code, status) }
+        }
+    }
+    function acceptPlan(raw) {
             try {
-                const p = JSON.parse(planOutput.text)
+                const p = JSON.parse(raw)
                 if (p.mode !== "simulation" || p.installationEnabled !== false || p.allocationGB !== win.allocated || p.capacityGB !== win.available || p.firmware !== win.firmware || p.operations.length !== 0) throw Error("Plan inválido")
                 win.volumePlan = p
                 win.planStatus = "Plan de ejemplo validado."
                 if (Quickshell.env("GENESIS_INSTALLER_SMOKE") === "1") console.log("GENESIS_INSTALLER_PLAN_READY")
-            } catch(e) { win.planStatus = "Respuesta de planificación inválida." }
-        }
+            } catch(e) { win.volumePlan = null; win.reviewed = false; win.planStatus = "Respuesta de planificación inválida."; console.warn("Storage plan validation:", String(e)) }
     }
     // Dedicated smoke mode is restricted to the disposable CI guest by its launcher.
     Timer {
