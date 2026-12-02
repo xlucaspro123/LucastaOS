@@ -1,0 +1,28 @@
+name: Genesis performance contract
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/measure-live-performance.sh','tests/test_performance_contract.py','.github/workflows/performance-contract.yml']
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_performance_contract.py
+      - name: Exercise diagnostic collector on runner (not a Lucasta benchmark)
+        run: |
+          mkdir -p build/performance-contract
+          bash scripts/measure-live-performance.sh > build/performance-contract/runner-snapshot.txt
+          grep -q MemAvailable build/performance-contract/runner-snapshot.txt
+          grep -q 'Failed services' build/performance-contract/runner-snapshot.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: diagnostic-collector-contract
+          path: build/performance-contract/
+          retention-days: 3
